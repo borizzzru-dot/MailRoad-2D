@@ -2,6 +2,12 @@ extends Node2D
 const U := preload("res://scripts/core/ui_style.gd")
 const Layout := preload("res://scripts/core/route_layout.gd")
 const Marker := preload("res://scripts/core/delivery_marker.gd")
+const ReactionLines := preload("res://scripts/core/voice_reactions.gd")
+var _run_reactions := ReactionLines.new()
+var _run_reaction_id := ""
+var _run_reaction_line := ""
+var _run_reaction_time := 0.0
+var _run_reaction_caption: Label
 const OBSTACLE := preload("res://scenes/obstacle.tscn")
 const ENVELOPE := preload("res://scenes/envelope.tscn")
 const START_X := 80.0
@@ -12,7 +18,15 @@ const ENDLESS_NAMES := ["Город","Деревня","Горы","Море","П�
 const ENDLESS_WEATHER := [0,1,4,2,3]
 const ENDLESS_REGION_SECONDS := 38.0
 const ENDLESS_WEATHER_SECONDS := 19.0
-const ENDLESS_SPEED_MAX := 320.0
+const ENDLESS_START_SPEED := 175.0
+const ENDLESS_SPEED_GAIN := 2.10 # v16: 1.05 px/s per active second, before difficulty
+const ENDLESS_DENSITY_SPEED := 320.0 # only a reference for spacing, not a speed cap
+const ENDLESS_TIGHTEST_SPAN := 510.0
+# 192000 is a common whole-number repeat of every district parallax layer.
+# Rebase before float32 Vector2 coordinates lose subpixel precision.
+const ENDLESS_REBASE_STRIDE := 192000.0
+const ENDLESS_REBASE_AT := 240000.0
+const EndlessSweep := preload("res://scripts/core/endless_sweep.gd")
 
 var score := 0
 var best := 0
@@ -45,6 +59,7 @@ var _goal_marks: Array[Node2D] = []
 var _invulnerability := 0.0
 var _next_batch := 0.0
 var _endless_time := 0.0
+var _endless_world_offset := 0.0
 var _endless_region := 0
 var _endless_weather_step := 0
 var _endless_next_region_time := ENDLESS_REGION_SECONDS
@@ -85,7 +100,7 @@ func _ready() -> void:
 	_chapter = GameData.route
 	_endless = GameData.mode == "endless"
 	_route_length = GameData.campaign_length()
-	speed = 175.0*GameData.speed_multiplier() if _endless else GameData.CAMPAIGN_START_SPEED
+	speed = ENDLESS_START_SPEED*GameData.speed_multiplier() if _endless else GameData.CAMPAIGN_START_SPEED
 	hearts = GameData.max_health()
 	best = GameData.endless_best if _endless else GameData.records[_chapter]
 	player.position = Vector2(START_X, 222)
@@ -98,7 +113,7 @@ func _ready() -> void:
 	var scenery := "res://scripts/chapter_environment.gd"
 	if not _endless and ResourceLoader.exists(scenery):
 		var environment: GDScript = load(scenery)
-		environment.apply_to(self,_chapter+1,GameData.reduced_motion)
+		environment.apply_to(self,GameData.scenery_id(_chapter),GameData.reduced_motion)
 	weather.configure(-1 if _endless else _chapter, GameData.reduced_motion)
 	_build_hud()
 	if _endless:
@@ -110,6 +125,13 @@ func _ready() -> void:
 		_announce_endless_region()
 	_rng.seed = GameData.run_seed if GameData.run_seed != 0 else int(Time.get_ticks_usec())
 	if _endless:
+		# Infinite horizontal floor: no finite static ground edge to outrun
+		# once unrestricted motion covers hundreds of pixels per tick.
+		var floor_shape := WorldBoundaryShape2D.new()
+		floor_shape.normal = Vector2.UP
+		floor_shape.distance = 15.0 # original 30px ground centered at y=255
+		ground_body.get_node("CollisionShape2D").shape = floor_shape
+		player.physics_advanced.connect(_sweep_endless_step)
 		_next_batch = START_X + 160
 		_extend_endless(START_X + 1100)
 	else:
@@ -136,7 +158,16 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	# Exactly 180 seconds of active gameplay across difficulty choices.
 	# Midpoint integration matches the analytically placed time gates.
-	if status!="running" or _leaving or _endless or get_tree().paused: return
+	if status!="running" or _leaving or get_tree().paused: return
+	if _endless:
+		_rebase_endless_world()
+		_update_endless(delta)
+		player.speed = speed
+		var destination := player.position.x + speed*delta
+		# Predict the physics destination so even an extreme horizontal step
+		# cannot outrun the spawn horizon; the floor itself is infinite.
+		_extend_endless(destination + maxf(1050.0, speed*1.1))
+		return
 	var next_t:=minf(GameData.CAMPAIGN_SECONDS,_campaign_elapsed+delta)
 	speed=GameData.campaign_speed_at((_campaign_elapsed+next_t)*0.5)
 	player.speed=speed
@@ -173,25 +204,26 @@ func _process(delta: float) -> void:
 		if pickup.position.x < player.position.x - 300:
 			pickup.queue_free()
 
-	if _endless:
-		_update_endless(delta)
-		_extend_endless(player.position.x + 1050)
-	else:
+	if not _endless:
 		_extend_campaign(player.position.x+1050.0)
 		_check_gate()
 	if not player.crouching:
 		for obs in get_tree().get_nodes_in_group("obstacles"):
 			var dx: float=obs.position.x-player.position.x
-			if obs.kind==Layout.HAWK and dx>25.0 and dx<=395.0:
+			if obs.kind==Layout.HAWK and dx>25.0 and dx<=maxf(395.0,speed*0.75 if _endless else 0.0):
 				_feedback("Ястреб пикирует! Удерживайте «Пригнуться»",0.4)
 				break
-			if _feedback_time<=0 and obs.kind==Layout.OVERHEAD and dx>35.0 and dx<235.0:
+			if _feedback_time<=0 and obs.kind==Layout.OVERHEAD and dx>35.0 and dx<maxf(235.0,speed*0.65 if _endless else 0.0):
 				_feedback("Навес впереди! Удерживайте «Пригнуться»",1.4)
 				break
 	if _feedback_time > 0:
 		_feedback_time = maxf(0.0, _feedback_time - delta)
 		_feedback_label.visible = _feedback_time > 0
 	_update_hud()
+	if _run_reaction_time > 0.0:
+		_run_reaction_time = maxf(0.0, _run_reaction_time - delta)
+		if _run_reaction_time <= 0.0:
+			_run_reaction_caption.visible = false
 
 func _build_hud() -> void:
 	_hud = Control.new()
@@ -235,6 +267,11 @@ func _build_hud() -> void:
 	_feedback_label.add_theme_color_override("font_outline_color", Color("#152c3b"))
 	_feedback_label.add_theme_constant_override("outline_size", 4)
 	_feedback_label.visible = false
+	_run_reaction_caption = U.label(_hud, Rect2(74, 112 if _endless else 74, 332, 18), "", 11, U.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	_run_reaction_caption.name = "SakuraRunCaption"
+	_run_reaction_caption.add_theme_color_override("font_outline_color", Color("#152c3b"))
+	_run_reaction_caption.add_theme_constant_override("outline_size", 4)
+	_run_reaction_caption.visible = false
 	# This unobtrusive hint remains an input-transparent area: all of the playfield jumps.
 	_jump_area = U.label(_hud, Rect2(320, 247, 151, 17), "Коснитесь — прыжок", 10, Color("#fff4df"), HORIZONTAL_ALIGNMENT_RIGHT)
 	_jump_area.add_theme_color_override("font_outline_color", Color("#20394b"))
@@ -251,7 +288,7 @@ func _update_hud() -> void:
 	_stamp_label.text = "Марки: %d" % stamps
 	_hearts_label.text = "♥".repeat(hearts) + "♡".repeat(maxi(0, GameData.max_health()-hearts))
 	if _endless:
-		_next_label.text = "Темп ×%.1f" % (speed/(175.0*GameData.speed_multiplier()))
+		_next_label.text = "Темп ×%.1f" % (speed/(ENDLESS_START_SPEED*GameData.speed_multiplier()))
 		_quest_label.text = "Зона %d · Рекорд: %d" % [_endless_region+1,maxi(score,best)]
 	else:
 		var remaining:=ceili(maxf(0.0,GameData.CAMPAIGN_SECONDS-_campaign_elapsed))
@@ -272,10 +309,14 @@ func _spawn_entry(entry: Dictionary) -> void:
 		obs.position = Vector2(float(entry.x), y)
 		obs.target_player=player
 		objects.add_child(obs)
-		obs.body_entered.connect(_on_obstacle_hit.bind(obs))
+		# The endless runner uses continuous swept contact, not discrete Area2D
+		# signals which can tunnel at unrestricted speeds. Campaign is unchanged.
+		if not _endless:
+			obs.body_entered.connect(_on_obstacle_hit.bind(obs))
 	else:
 		var pickup = ENVELOPE.instantiate()
 		pickup.kind = str(entry.kind)
+		pickup.manual_collection = _endless
 		pickup.position = Vector2(float(entry.x), float(entry.y))
 		objects.add_child(pickup)
 		pickup.collected.connect(_on_pickup)
@@ -315,7 +356,7 @@ func _extend_endless(until_x: float) -> void:
 				_obs_deck[i] = _obs_deck[j]
 				_obs_deck[j] = tmp
 		var kind: int = _obs_deck.pop_back()
-		var span := lerpf(760.0,510.0,clampf((speed/GameData.speed_multiplier()-175.0)/(ENDLESS_SPEED_MAX-175.0),0.0,1.0))
+		var span := endless_batch_span(speed)
 		# One letter every 2–4 slots, never stacked with a hazard. Overhead
 		# obstruction + optional stamps cannot compete for the same input.
 		var has_mail := _endless_batch_index >= _endless_next_mail_batch
@@ -327,11 +368,63 @@ func _extend_endless(until_x: float) -> void:
 		_next_batch += span
 		_endless_batch_index += 1
 
+func endless_speed_at(seconds: float) -> float:
+	return (ENDLESS_START_SPEED+maxf(0.0,seconds)*ENDLESS_SPEED_GAIN)*GameData.speed_multiplier()
+
+func endless_batch_span(current_speed: float) -> float:
+	# Preserve the v16 distance density up to the old top speed. Beyond it,
+	# retain a minimum reaction interval and avoid piling up impossible
+	# consecutive inputs while the actual velocity keeps increasing.
+	var multiplier := GameData.speed_multiplier()
+	var old_density := lerpf(760.0,ENDLESS_TIGHTEST_SPAN,clampf((current_speed/multiplier-ENDLESS_START_SPEED)/(ENDLESS_DENSITY_SPEED-ENDLESS_START_SPEED),0.0,1.0))
+	# Preserve each difficulty’s tightest pre-v17 interval.
+	var min_batch_seconds := ENDLESS_TIGHTEST_SPAN/(ENDLESS_DENSITY_SPEED*multiplier)
+	return maxf(old_density,current_speed*min_batch_seconds)
+
+func _rebase_endless_world() -> void:
+	if player.position.x < ENDLESS_REBASE_AT: return
+	var shift := floorf(player.position.x/ENDLESS_REBASE_STRIDE)*ENDLESS_REBASE_STRIDE
+	_endless_world_offset += shift
+	player.position.x -= shift
+	ground_body.position.x -= shift
+	camera.position.x -= shift
+	_next_batch -= shift
+	for child in objects.get_children():
+		child.position.x -= shift
+
+func _sweep_endless_step(from: Vector2, to: Vector2, crouched: bool) -> void:
+	if not _endless or status!="running": return
+	var half_size := Vector2(10.0,9.0 if crouched else 18.0)
+	var center_offset := Vector2(2.0,9.0 if crouched else 0.0)
+	var a := from+center_offset
+	var b := to+center_offset
+	var contacts: Array[Dictionary] = []
+	for obs in get_tree().get_nodes_in_group("obstacles"):
+		if obs.is_queued_for_deletion() or obs.hit_player: continue
+		if Layout.is_duck_kind(obs.kind) and crouched and minf(from.x,to.x)<=obs.position.x+28 and maxf(from.x,to.x)>=obs.position.x-28:
+			obs.ducked = true
+		var box: Rect2 = obs.endless_contact_rect()
+		var t := EndlessSweep.contact_time(a,b,box,half_size)
+		if t!=INF:
+			contacts.append({"time":t,"hazard":true,"node":obs})
+	for pickup in get_tree().get_nodes_in_group("pickups"):
+		if pickup.is_queued_for_deletion() or pickup._taken: continue
+		var box: Rect2 = pickup.endless_contact_rect()
+		var t := EndlessSweep.contact_time(a,b,box,half_size)
+		if t!=INF:
+			contacts.append({"time":t,"hazard":false,"node":pickup})
+	contacts.sort_custom(func(x,y): return x.time<y.time)
+	for contact in contacts:
+		if status!="running": break
+		if contact.hazard:
+			_on_obstacle_hit(player,contact.node)
+		else:
+			contact.node.collect()
+
 func _update_endless(delta: float) -> void:
 	_endless_time += delta
-	# Smoothly increase speed even if the player misses obstacles. Cap retains
-	# a physically possible jump interval and sufficient mobile reaction time.
-	speed = minf(ENDLESS_SPEED_MAX,175.0+_endless_time*1.05)*GameData.speed_multiplier()
+	# Active physics time, no ceiling; pause does not advance this clock.
+	speed = endless_speed_at(_endless_time)
 	if _endless_time >= _endless_next_region_time:
 		_endless_next_region_time += ENDLESS_REGION_SECONDS
 		_endless_region += 1
@@ -425,7 +518,33 @@ func _on_obstacle_hit(body: Node2D, obstacle: Node2D = null) -> void:
 		_fail(false)
 	else:
 		_feedback("Осторожнее! Осталось сердец: %d" % hearts)
+		_play_run_reaction("hit")
 	_update_hud()
+
+# Interruptible one-speaker playback. A death is never drowned out by a
+# previous hit, and dialogue/pause/navigation all clear this same player.
+func _play_run_reaction(kind: String) -> void:
+	var choices: Array = ReactionLines.HIT if kind == "hit" else ReactionLines.DEATH
+	var reaction: Dictionary = _run_reactions.next_line(kind, choices)
+	var clip: AudioStream = ReactionLines.clip_for(reaction)
+	var voice_enabled := GameData.voice_volume > 0.0 and clip != null
+	voice.stop()
+	voice.stream = clip if voice_enabled else null
+	_run_reaction_id = reaction.id
+	_run_reaction_line = reaction.line
+	_run_reaction_time = maxf(1.8, clip.get_length()+0.25) if clip != null else 2.5
+	if voice_enabled:
+		voice.play()
+	if kind == "hit":
+		_run_reaction_caption.text = reaction.line
+		_run_reaction_caption.visible = GameData.subtitles or not voice_enabled
+
+func _clear_run_reaction() -> void:
+	_run_reaction_id = ""
+	_run_reaction_line = ""
+	_run_reaction_time = 0.0
+	if is_instance_valid(_run_reaction_caption):
+		_run_reaction_caption.visible = false
 
 func _check_gate() -> void:
 	if delivered >= SEGMENTS: return
@@ -457,7 +576,9 @@ func _check_gate() -> void:
 		[[1,2],[4,5],[6]],
 		[[4,5],[1,2],[6]],
 		[[4,5],[1,2],[6]],
-		[[4,5],[1,2],[6]]
+		[[4,5],[1,2],[6]],
+		[[4],[1,2],[5,6]],
+		[[4],[1,2],[5,6]]
 	]
 	var indices: Array[int] = []
 	indices.assign(conversations[_chapter][delivered-1])
@@ -518,6 +639,8 @@ func _open_modal(kind: String) -> Control:
 
 func _close_modal() -> void:
 	voice.stop()
+	voice.stream = null
+	_clear_run_reaction()
 	if is_instance_valid(_modal):
 		chrome.remove_child(_modal)
 		_modal.queue_free()
@@ -649,11 +772,15 @@ func _fail(missing_letters: bool) -> void:
 	if _endless:
 		GameData.save_record(score)
 	var m := _open_modal("failed")
-	U.panel(m, Rect2(56, 72, 368, 156))
+	U.panel(m, Rect2(56, 52 if not missing_letters else 72, 368, 176 if not missing_letters else 156))
 	var title := "Не хватило писем" if missing_letters else "Сердца закончились"
-	U.label(m, Rect2(67, 80, 346, 25), title, 17, U.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	U.label(m, Rect2(67, 58 if not missing_letters else 80, 346, 25), title, 17, U.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	var description := "Нужно %d письма, собрано: %d.\nПопробуйте этот участок снова." % [REQUIRED, bag] if missing_letters else "Очки: %d  ·  Марки: %d\n%s" % [score, stamps, "Рекорд: %d · Зон: %d" % [GameData.endless_best,_endless_region+1] if _endless else "Начните карту заново."]
-	U.label(m, Rect2(72, 109, 336, 45), description, 12, U.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	U.label(m, Rect2(72, 84 if not missing_letters else 109, 336, 38 if not missing_letters else 45), description, 12, U.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	if not missing_letters:
+		_play_run_reaction("death")
+		if GameData.subtitles or not voice.playing:
+			U.label(m, Rect2(72, 125, 336, 30), _run_reaction_line, 11, U.GOLD, HORIZONTAL_ALIGNMENT_CENTER).name = "SakuraDeathCaption"
 	var can_retry := missing_letters and not _endless and hearts>0
 	U.button(m, Rect2(72,158,336,31),"С контрольной точки" if can_retry and delivered>0 else ("Повторить участок" if can_retry else "Начать заново"),_restore_checkpoint if can_retry else _restart,true,12)
 	U.button(m, Rect2(72, 194, 163, 27), "Заново", _restart, false, 11)
@@ -799,6 +926,8 @@ func _dialogue_emotion(line: int) -> String:
 		["happy","relieved","determined","happy","happy","happy","approving"],
 		["surprised","relieved","determined","happy","worried","determined","happy"],
 		["worried","worried","happy","relieved","surprised","relieved","happy"],
-		["happy","approving","relieved","happy","approving","surprised","approving"]
+		["happy","approving","relieved","happy","approving","surprised","approving"],
+		["surprised","approving","determined","happy","surprised","approving","happy"],
+		["happy","approving","determined","happy","happy","approving","happy"]
 	]
 	return emotion_rows[_chapter][clampi(line,0,6)]

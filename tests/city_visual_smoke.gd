@@ -43,10 +43,10 @@ func _run() -> void:
 	level.set_process(false)
 	var parallax := level.get_node("ParallaxBackground")
 	var camera: Camera2D = level.get_node("Camera2D")
-	for district in range(1,9):
+	for district in [1,2,3,4,5,6,7,8,11,12]:
 		env.apply_to(level,district,false)
-		level.weather.configure(district-1,false)
-		check(int(level.weather.chapter)==district-1,"weather district %d"%district)
+		level.weather.configure(district-3 if district>10 else district-1,false)
+		check(int(level.weather.chapter)==(district-3 if district>10 else district-1),"weather district %d"%district)
 		var near := parallax.get_node("NearLayer/Near") as Sprite2D
 		var hills := parallax.get_node("HillsLayer/Hills") as Sprite2D
 		check(near.texture.get_width()==1920 and near.region_rect.size.x==1920 and near.get_parent().motion_mirroring.x==1920,"district %d full width near"%district)

@@ -121,3 +121,11 @@ func _draw_plaque(rect: Rect2) -> void:
 	draw_rect(rect,Color("#bd9251"),false,1.0)
 	draw_line(rect.position+Vector2(2,2),rect.position+Vector2(rect.size.x-2,2),Color("#f3d698"),1.0)
 	draw_string(ThemeDB.fallback_font,rect.position+Vector2(0,10),"Gezzavi",HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,9,Color("#ffdf9a"))
+
+
+func endless_contact_rect() -> Rect2:
+	# At the contact x (within the combined half-widths), a hawk has
+	# already completed its descent; it remains in its low pass until dx<-45.
+	# Use that exact low-pass box independently of graphics/deferred physics.
+	var size: Vector2 = SIZES[kind]
+	return Rect2(position+OFFSETS[kind]-size*0.5,size)

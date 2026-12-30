@@ -66,7 +66,7 @@ def recognize(asr,x,fs):
 
 
 def main():
- p=argparse.ArgumentParser();p.add_argument('--tera',type=Path,required=True);p.add_argument('--asr',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--lines',type=Path,default=Path(__file__).with_name('menu_dialogue_v16.json'));p.add_argument('--threads',type=int,default=3);p.add_argument('--takes',type=int,default=5);p.add_argument('--only',default='');a=p.parse_args()
+ p=argparse.ArgumentParser();p.add_argument('--tera',type=Path,required=True);p.add_argument('--asr',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--lines',type=Path,default=Path(__file__).with_name('menu_dialogue_v16.json'));p.add_argument('--threads',type=int,default=3);p.add_argument('--takes',type=int,default=5);p.add_argument('--only',default='');p.add_argument('--manifest',default='menu_manifest.json');p.add_argument('--version',type=int,default=16);a=p.parse_args()
  rows=json.loads(a.lines.read_text())
  if a.only:
   wanted=set(a.only.split(','));rows=[r for r in rows if r['id'] in wanted];assert len(rows)==len(wanted)
@@ -88,7 +88,7 @@ def main():
      # Em dash separates phrases in the on-screen line; the model vocabulary
      # lacks it, so use a normal comma solely as a spoken punctuation cue.
      tag='<ru>'+part['marked'].replace('—',',')+'</ru>'
-     x=teratts.generate_speech(loaded,tag,'ru_f1',duration_scale=part['length_scale']*rate,seed=seed+13*j)
+     x=teratts.generate_speech(loaded,tag,row.get('speaker','ru_f1'),duration_scale=part['length_scale']*rate,seed=seed+13*j)
      y=clean(x,fs)
      if j+1<len(segments):y=np.pad(y,(0,round(fs*max(0,part.get('pause_ms',0)-90)/1000)))
      parts.append(y)
@@ -102,8 +102,9 @@ def main():
    decoded=np.frombuffer(subprocess.check_output(['ffmpeg','-v','error','-i',str(out),'-f','f32le','-ar','48000','-ac','1','-']),dtype='<f4')
    assert np.isfinite(decoded).all() and np.max(np.abs(decoded))<.99 and len(decoded)>4800
    final=recognize(asr,decoded,48000);errs=distance(ref,words(final))
-   result.append(dict(id=row['id'],zone=row['zone'],text=row['text'],marked=row['marked'],tone=row['tone'],speaker='ru_f1',model='TeraTTSv2 distilled',seed=seed,take=rank[2]+1,length_scale_multiplier=rate,segments=row.get('segments'),file='res://assets/voices/'+out.name,sha256=sha(out),duration_seconds=round(len(decoded)/48000,3),peak_dbfs=dbfs(np.max(np.abs(decoded))),rms_dbfs=dbfs(np.sqrt(np.mean(decoded**2))),vosk_transcript=final,vosk_word_errors=errs))
- manifest=dict(version=16,voice='ru_f1',model='TeraTTSv2 distilled',model_source=MODEL_SOURCE,revision=MODEL_REV,onnx_sha256=MODEL_SHA,format='OGG Vorbis, mono, 48000 Hz',license_files=['NOTICE.txt','LICENSE-TERATTS.txt','LICENSE-TERATTS-OPENRAIL.txt'],lines=result,qa='Vosk small ru 0.22 on actual OGG decode. Independent ASR is not a human listening evaluation.')
- (a.out/'menu_manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n');print('Finished',len(result),'Vosk exact',sum(r['vosk_word_errors']==0 for r in result),flush=True)
+   result.append(dict(id=row['id'],zone=row['zone'],text=row['text'],marked=row['marked'],tone=row['tone'],speaker=row.get('speaker','ru_f1'),model='TeraTTSv2 distilled',seed=seed,take=rank[2]+1,length_scale_multiplier=rate,segments=row.get('segments'),file='res://assets/voices/'+out.name,sha256=sha(out),duration_seconds=round(len(decoded)/48000,3),peak_dbfs=dbfs(np.max(np.abs(decoded))),rms_dbfs=dbfs(np.sqrt(np.mean(decoded**2))),vosk_transcript=final,vosk_word_errors=errs))
+   manifest=dict(version=a.version,voice='ru_f1' if all(r.get('speaker','ru_f1')=='ru_f1' for r in rows) else 'ru_f1/ru_f2',model='TeraTTSv2 distilled',model_source=MODEL_SOURCE,revision=MODEL_REV,onnx_sha256=MODEL_SHA,format='OGG Vorbis, mono, 48000 Hz',license_files=['NOTICE.txt','LICENSE-TERATTS.txt','LICENSE-TERATTS-OPENRAIL.txt'],lines=result,qa='Vosk small ru 0.22 on actual OGG decode. Independent ASR is not a human listening evaluation.')
+   (a.out/a.manifest).write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
+ print('Finished',len(result),'Vosk exact',sum(r['vosk_word_errors']==0 for r in result),flush=True)
 
 if __name__=='__main__':main()

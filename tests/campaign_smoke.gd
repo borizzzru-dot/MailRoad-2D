@@ -68,9 +68,9 @@ func _run() -> void:
 	check(menu.current_screen == "update", "update section")
 	check(await press_text(menu, "Назад"), "update back")
 	check(await press_text(menu, "Назад"), "settings back")
-	check(await press_text(menu, "Карта города  ·  0 / 8"), "campaign chapter chooser")
+	check(await press_text(menu, "Карта города  ·  0 / 10"), "campaign chapter chooser")
 	check(await press_text(menu,"Схема"),"city overview accessible")
-	check(menu.current_screen=="city" and menu.find_child("CityNode8",true,false)!=null,"connected city has 8 districts")
+	check(menu.current_screen=="city" and menu.find_child("CityNode10",true,false)!=null,"connected city has 10 routes")
 	check(await press_text(menu,"Назад"),"city overview back")
 	check(await press_text(menu,"Новые районы · 5–8"),"new districts page")
 	check(menu.find_child("Route5",true,false)!=null,"new route cards available")
@@ -106,7 +106,7 @@ func _run() -> void:
 	gd.configure_run("story", 0, true)
 	game._change("res://scenes/main.tscn")
 	await wait_frames(4)
-	for chapter in 8:
+	for chapter in gd.LEVELS.size():
 		game = current_scene
 		if game.status == "dialogue":
 			await press_text(game, "Пропустить")
@@ -128,7 +128,7 @@ func _run() -> void:
 		check(game.speed>=299.9 and game.speed<=300.1,"chapter %d normal 180→300 speed ramp"%[chapter+1])
 		check(gd.medals[chapter] > 0 and gd.records[chapter] > 0, "chapter %d score/medal saved" % (chapter+1))
 		check(gd.quest_medals[chapter], "chapter %d optional objective completed" % (chapter+1))
-		if chapter < 7:
+		if chapter < gd.LEVELS.size()-1:
 			check(await press_text(game, "Дальше"), "next chapter button")
 			await wait_frames(8)
 

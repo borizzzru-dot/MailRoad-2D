@@ -9,7 +9,7 @@ const HAWK := 7
 const OBSTACLE_TYPES := 8
 const CAMPAIGN_SECONDS := 180.0
 const BASE_SPEED := 180.0
-const POOLS := [[0,1,2,3],[1,3,4,2],[4,5,3],[0,1,3,5],[0,2,3,5],[1,3,4,5],[0,3,4,5],[0,1,2,5]]
+const POOLS := [[0,1,2,3],[1,3,4,2],[4,5,3],[0,1,3,5],[0,2,3,5],[1,3,4,5],[0,3,4,5],[0,1,2,5],[0,2,3,4,5],[1,2,3,4,5]]
 
 static func is_duck_kind(kind: int) -> bool:
 	return kind == OVERHEAD or kind == HAWK

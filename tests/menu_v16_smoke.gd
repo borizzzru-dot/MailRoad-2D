@@ -60,42 +60,60 @@ func _run() -> void:
 	check(menu.current_screen == "home", "home")
 	check(menu.menu_voice.bus == &"Реплики", "speech bus")
 	check(menu.menu_voice.is_in_group("music_duck_voice"), "music ducking group")
+	check(not menu._reaction_card.visible and menu._reaction_caption.text.is_empty(), "idle has no prompt or card")
 	await capture("home.png")
 	var points := [
 		["hat",Vector2(128,52)], ["hair",Vector2(98,85)], ["face",Vector2(139,83)],
 		["uniform",Vector2(121,111)], ["bag",Vector2(96,155)], ["hands",Vector2(118,154)],
 		["shoes",Vector2(128,226)]
 	]
+	var expected_count := 0
 	for i in points.size():
 		var zone: String = points[i][0]
 		var point: Vector2 = Vector2(104,239) + (points[i][1]-Vector2(128,240))*0.6
-		var count: int = menu._reaction_count
-		await tap(point,i%2 == 0)
-		check(menu._reaction_count == count+1, "single response "+zone)
-		check(menu._reaction_id == zone, "localized zone "+zone)
-		check(menu._reaction_caption.text == menu.REACTIONS[zone].line, "localized caption "+zone)
-		check(ResourceLoader.exists("res://assets/voices/menu_%s.ogg" % zone),"localized asset "+zone)
-		check(menu.menu_voice.stream != null,"localized clip "+zone)
-		check(menu.menu_voice.playing,"localized playback "+zone)
-		check(menu._reaction_caption.get_line_count() <= menu._reaction_caption.get_visible_line_count(), "caption fits "+zone)
-		check(menu._reaction_remaining > 0, "cooldown "+zone)
-		check(menu._reaction_marker.visible, "marker "+zone)
-		await tap(point, true)
-		check(menu._reaction_count == count+1, "no restart on rapid taps "+zone)
-		if zone == "face" or zone == "shoes":
-			await capture("reaction_"+zone+".png")
-		menu._process(20.0)
-		check(menu._reaction_id.is_empty(), "timer clears response "+zone)
-	check(menu._reaction_count == points.size(), "seven independent zones")
+		var seen: Dictionary = {}
+		var previous := ""
+		for attempt in 4:
+			var count: int = menu._reaction_count
+			await tap(point,(i+attempt)%2 == 0)
+			expected_count += 1
+			check(menu._reaction_count == count+1, "single response "+zone)
+			check(menu._reaction_id == zone, "localized zone "+zone)
+			var variant: String = menu._reaction_variant
+			var found := false
+			for reaction in menu.REACTIONS[zone]:
+				if reaction.id == variant:
+					found = reaction.line == menu._reaction_caption.text
+			check(found, "exact caption and variant "+zone)
+			check(variant != previous, "no repeated reply "+zone)
+			previous = variant
+			if attempt<3: seen[variant] = true
+			check(menu._reaction_card.visible,"speech card during response "+zone)
+			check(ResourceLoader.exists("res://assets/voices/%s.ogg" % variant),"localized asset "+variant)
+			check(menu.menu_voice.stream != null and menu.menu_voice.playing,"localized playback "+variant)
+			check(menu._reaction_caption.get_line_count() <= menu._reaction_caption.get_visible_line_count(), "caption fits "+zone)
+			check(menu._reaction_remaining > 0, "cooldown "+zone)
+			check(menu._reaction_marker.visible, "marker "+zone)
+			await tap(point, true)
+			check(menu._reaction_count == count+1, "no restart on rapid taps "+zone)
+			if attempt==0 and (zone == "face" or zone == "shoes"):
+				await capture("reaction_"+zone+".png")
+			menu._process(20.0)
+			check(menu._reaction_id.is_empty() and not menu._reaction_card.visible and menu._reaction_caption.text.is_empty(), "timer clears response "+zone)
+		check(seen.size()==3, "all three variants before cycle refill "+zone)
+	check(menu._reaction_count == expected_count, "seven independent zones and repeated variants")
 	await tap(Vector2(20,205))
-	check(menu._reaction_count == points.size(), "tap outside avatar ignored")
+	check(menu._reaction_count == expected_count, "tap outside avatar ignored")
 	save_game.voice_volume = 0.0
 	save_game.subtitles = false
 	save_game.reduced_motion = true
 	save_game.apply_audio()
 	menu._show_home()
 	await tap(Vector2(104,239)+(Vector2(139,83)-Vector2(128,240))*0.6)
-	check(menu._reaction_caption.text == menu.REACTIONS.face.line, "mute fallback caption")
+	var muted_text_found := false
+	for row in menu.REACTIONS.face:
+		if row.id == menu._reaction_variant and row.line == menu._reaction_caption.text: muted_text_found = true
+	check(muted_text_found and menu._reaction_card.visible, "mute fallback caption")
 	check(not menu._reaction_marker.visible, "reduced motion")
 	check(not menu.menu_voice.playing, "mute does not play")
 	await tap(Vector2(395,160))

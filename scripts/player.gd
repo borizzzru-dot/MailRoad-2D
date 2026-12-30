@@ -7,6 +7,7 @@ const GRAVITY := 1100.0
 const JUMP_CUT := 0.5  # доля скорости, которая остаётся при раннем отпускании
 
 signal died
+signal physics_advanced(from: Vector2, to: Vector2, crouched: bool)
 
 var speed := 180.0
 var dead := false
@@ -59,9 +60,13 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y += GRAVITY * delta
 	# Почтальонка сама бежит вперёд по миру. Физика прежняя.
+	var previous_position := position
+	var was_crouching := crouching
 	position.x += speed * delta
 	move_and_slide()
 	_update_crouch()
+	physics_advanced.emit(previous_position,position,was_crouching)
+	if dead: return
 	# Анимация следует фактическому состоянию после физики, а не меняет его.
 	if not is_on_floor():
 		visual.show_jump(velocity.y, JUMP_VELOCITY, speed)

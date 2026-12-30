@@ -91,7 +91,7 @@ func configure(route: int, reduce_motion: bool) -> void:
 	chapter = route
 	reduced_motion = reduce_motion
 	# Distinct weather moods, without impacting collision or speed.
-	var starts: Array[float] = [0.0, 15.0, 30.0, 0.0, 0.0, 18.0, 33.0, 0.0]
+	var starts: Array[float] = [0.0, 15.0, 30.0, 0.0, 0.0, 18.0, 33.0, 0.0, 0.0, 15.0]
 	apply_time(starts[route] if route >= 0 and route < starts.size() else 0.0)
 	var district_wind := 1.5 if route in [2, 6] else 1.0
 	for i in range(3):

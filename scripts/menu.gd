@@ -4,15 +4,10 @@ const SAKURA_PREVIEW := preload("res://scripts/sakura_visual.gd")
 ## Tap points are authored in the neutral 256px sprite's atlas coordinates.
 ## Only innocent, recognizable regions are interactive. Small margins make
 ## these targets easier to touch on phones without swallowing menu buttons.
-const REACTIONS := {
-	"hat": {"line":"Ой, моя фуражка! Она должна сидеть ровно.","emotion":"worried"},
-	"face": {"line":"Что такое? Я немного смущаюсь.","emotion":"worried"},
-	"uniform": {"line":"Форма в порядке? Спасибо, я старалась!","emotion":"happy"},
-	"hands": {"line":"Мне неловко! Но я рада знакомству.","emotion":"happy"},
-	"bag": {"line":"Берегу письма. Они очень важные.","emotion":"happy"},
-	"shoes": {"line":"Удобные ботинки — мой секрет долгих маршрутов.","emotion":"happy"},
-	"hair": {"line":"Ой, мои волосы! Ветер их растрепал.","emotion":"worried"},
-}
+const ReactionLines := preload("res://scripts/core/voice_reactions.gd")
+const REACTIONS := ReactionLines.MENU
+var _reactions := ReactionLines.new()
+var _reaction_variant := ""
 const REACTION_ZONES := [
 	["hat", Rect2(99,37,67,34)],
 	["hair", Rect2(82,66,36,50)],
@@ -23,7 +18,6 @@ const REACTION_ZONES := [
 	["hands", Rect2(150,140,16,32)],
 	["shoes", Rect2(106,174,54,69)],
 ]
-const REACTION_HINT := "Коснитесь Сакуры, чтобы поговорить."
 const REACTION_IDLE_TIME := 2.4
 signal screen_changed(screen: String)
 var current_screen := ""
@@ -66,8 +60,9 @@ func _show_home() -> void:
 	U.label(chrome, Rect2(18, 43, 175, 17), "История Сакуры", 11, U.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	_reaction_card = U.panel(chrome, Rect2(13,73,185,43), Color(0.06,0.14,0.21,0.92))
 	_reaction_card.name = "SakuraSpeechCard"
+	_reaction_card.visible = false
 	U.label(_reaction_card, Rect2(5,2,175,11), "САКУРА", 9, U.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	_reaction_caption = U.label(_reaction_card, Rect2(6,13,173,28), REACTION_HINT, 10, U.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	_reaction_caption = U.label(_reaction_card, Rect2(6,13,173,28), "", 10, U.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	_reaction_caption.name = "SakuraCaption"
 	_reaction_marker = U.label(chrome, Rect2(139,135,18,19), "✦", 15, U.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_reaction_marker.visible = false
@@ -98,11 +93,13 @@ func _stop_reaction() -> void:
 		menu_voice.stop()
 		menu_voice.stream = null
 	_reaction_id = ""
+	_reaction_variant = ""
 	_reaction_remaining = 0.0
 	# Reset the panel before navigation or after the current line is done.
 	if is_instance_valid(_reaction_caption):
-		_reaction_caption.text = REACTION_HINT
+		_reaction_caption.text = ""
 	if is_instance_valid(_reaction_card):
+		_reaction_card.visible = false
 		_reaction_card.add_theme_stylebox_override("panel", U.box(Color(0.06,0.14,0.21,0.92), Color("#527383"), 8, 1))
 	if is_instance_valid(_reaction_marker):
 		_reaction_marker.visible = false
@@ -112,14 +109,12 @@ func _react_to_tap(zone: String, point: Vector2) -> void:
 	# taps and synthesized mouse events cannot overlap or restart a line.
 	if current_screen != "home" or _leaving or _reaction_remaining > 0.0 or not REACTIONS.has(zone):
 		return
-	var reaction: Dictionary = REACTIONS[zone]
+	var reaction: Dictionary = _reactions.next_line(zone, REACTIONS[zone])
 	_reaction_id = zone
+	_reaction_variant = reaction.id
 	_reaction_count += 1
 	_reaction_remaining = REACTION_IDLE_TIME
-	var path := "res://assets/voices/menu_%s.ogg" % zone
-	var clip: AudioStream = null
-	if ResourceLoader.exists(path):
-		clip = load(path) as AudioStream
+	var clip: AudioStream = ReactionLines.clip_for(reaction)
 	var voice_enabled := clip != null and GameData.voice_volume > 0.0
 	if clip != null:
 		_reaction_remaining = maxf(REACTION_IDLE_TIME,clip.get_length()+0.35)
@@ -127,7 +122,8 @@ func _react_to_tap(zone: String, point: Vector2) -> void:
 		menu_voice.stream = clip
 		menu_voice.play()
 	# Keep the conversation legible if the voice is muted or unavailable.
-	_reaction_caption.text = reaction.line if GameData.subtitles or not voice_enabled else "Сакура говорит…"
+	_reaction_caption.text = reaction.line if GameData.subtitles or not voice_enabled else ""
+	_reaction_card.visible = not _reaction_caption.text.is_empty()
 	_reaction_card.add_theme_stylebox_override("panel", U.box(Color(0.08,0.16,0.22,0.98), U.GOLD, 8, 1))
 	if not GameData.reduced_motion:
 		avatar.show_emotion(reaction.emotion, 1.1)
@@ -163,10 +159,12 @@ func _header(title: String, subtitle: String, back: Callable) -> void:
 
 func _show_routes() -> void:
 	_clear("routes")
-	_header("Карта города", "%s · %d/8 районов · %d опыта" % [GameData.rank_name(),GameData.completed_routes(),GameData.xp], _show_home)
+	_header("Карта города", "%s · %d/%d маршрутов · %d опыта" % [GameData.rank_name(),GameData.completed_routes(),GameData.LEVELS.size(),GameData.xp], _show_home)
 	U.button(chrome,Rect2(381,17,68,22),"Схема",_show_city_scheme,false,10)
 	for j in 4:
 		var i := _map_page*4+j
+		if i >= GameData.LEVELS.size():
+			break
 		var d: Dictionary = GameData.LEVELS[i]
 		var x := 23 + (j % 2) * 220
 		var y := 57 + floori(j / 2.0) * 84
@@ -178,12 +176,24 @@ func _show_routes() -> void:
 		var b := U.button(card,Rect2(7,49,200,27),"Закрыто" if is_locked else ("Продолжить" if GameData.can_resume(i) else "В путь"),_start_route.bind(i),not is_locked,11)
 		b.disabled = is_locked
 		b.name = "Route%d" % (i+1)
-	U.button(chrome,Rect2(23,229,214,25),"Старый город · 1–4", _select_map_page.bind(0),_map_page==0,10)
-	U.button(chrome,Rect2(243,229,214,25),"Новые районы · 5–8", _select_map_page.bind(1),_map_page==1,10)
+	if _map_page==2:
+		for j in 2:
+			var preview := U.panel(chrome,Rect2(23+j*220,142,214,82),Color("#284d5d"))
+			var picture := TextureRect.new()
+			picture.texture=load("res://assets/districts/c%d/card.png"%GameData.scenery_id(8+j))
+			picture.position=Vector2(7,1)
+			picture.size=Vector2(200,80)
+			picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+			picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			preview.add_child(picture)
+	U.button(chrome,Rect2(23,229,140,25),"Старый город · 1–4", _select_map_page.bind(0),_map_page==0,10)
+	U.button(chrome,Rect2(171,229,139,25),"Новые районы · 5–8", _select_map_page.bind(1),_map_page==1,10)
+	U.button(chrome,Rect2(318,229,139,25),"Россия · 9–10", _select_map_page.bind(2),_map_page==2,10)
 
 func _show_city_scheme() -> void:
 	_clear("city")
-	_header("Город Сакуры","Дорога соединяет восемь районов. Выберите доступный адрес.",_show_routes)
+	_header("Маршруты Сакуры","Десять маршрутов. Выберите доступный адрес.",_show_routes)
 	var map := U.panel(chrome,Rect2(23,60,434,190),Color("#203f49"))
 	# A connected serpentine schematic. Each district is a clickable node;
 	# river and park provide landmarks, gold road links the full city.
@@ -197,24 +207,24 @@ func _show_city_scheme() -> void:
 	road.default_color = Color("#cda965")
 	road.width = 5
 	road.antialiased = true
-	road.points = PackedVector2Array([Vector2(53,50),Vector2(162,50),Vector2(271,50),Vector2(380,50),Vector2(413,50),Vector2(413,141),Vector2(380,141),Vector2(271,141),Vector2(162,141),Vector2(53,141)])
+	road.points = PackedVector2Array([Vector2(45,50),Vector2(132,50),Vector2(219,50),Vector2(306,50),Vector2(393,50),Vector2(427,50),Vector2(427,141),Vector2(393,141),Vector2(306,141),Vector2(219,141),Vector2(132,141),Vector2(45,141)])
 	map.add_child(road)
-	var labels := ["Почта","Парк","Набережная","Вокзал","Рынок","Пригород","Порт","Площадь"]
-	for i in 8:
-		var col := i if i<4 else 7-i
-		var x := 5+109*col
-		var y := 13 if i<4 else 103
+	var labels := ["Почта","Парк","Набережная","Вокзал","Рынок","Пригород","Порт","Площадь","Москва","Йошкар-Ола"]
+	for i in GameData.LEVELS.size():
+		var col := i if i<5 else 9-i
+		var x := 5+87*col
+		var y := 13 if i<5 else 103
 		var unlocked := i <= GameData.unlocked
 		var done := GameData.medals[i]>0
-		var card := U.button(map,Rect2(x,y,97,56),"%d  %s" %[i+1,"✓" if done else ("→" if unlocked else "×")],_start_route.bind(i),unlocked,14)
+		var card := U.button(map,Rect2(x,y,80,56),"%d  %s" %[i+1,"✓" if done else ("→" if unlocked else "×")],_start_route.bind(i),unlocked,14)
 		card.disabled = not unlocked
 		card.name = "CityNode%d" % (i+1)
-		U.label(map,Rect2(x,y+57,97,18),labels[i],10,U.TEXT,HORIZONTAL_ALIGNMENT_CENTER)
+		U.label(map,Rect2(x,y+57,80,18),labels[i],10,U.TEXT,HORIZONTAL_ALIGNMENT_CENTER)
 	U.label(map,Rect2(5,83,95,19),"Река",9,U.MUTED,HORIZONTAL_ALIGNMENT_CENTER)
 	U.label(map,Rect2(98,83,237,19),"Золото — маршрут · ✓ — пройдено",9,U.TEXT,HORIZONTAL_ALIGNMENT_CENTER)
 
 func _select_map_page(page: int) -> void:
-	_map_page = clampi(page,0,1)
+	_map_page = clampi(page,0,ceili(GameData.LEVELS.size()/4.0)-1)
 	_show_routes()
 
 func _medal_text(medal: int) -> String:

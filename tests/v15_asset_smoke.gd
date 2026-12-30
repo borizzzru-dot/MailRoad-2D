@@ -13,7 +13,7 @@ func check(ok: bool, message: String) -> void:
 func _run() -> void:
 	var gd := root.get_node("GameData")
 	var layout := load("res://scripts/core/route_layout.gd")
-	check(gd.LEVELS.size() >= 8, "at least eight distinct districts")
+	check(gd.LEVELS.size() == 10, "ten distinct story routes")
 	var names: Dictionary = {}
 	var total_duration := 0.0
 	for i in gd.LEVELS.size():
@@ -51,7 +51,7 @@ func _run() -> void:
 			var stream := load(name) as AudioStream if ResourceLoader.exists(name) else null
 			check(stream != null and stream.get_length() > 0.75, "voice stream loaded: " + name)
 		for name in ["sky","sun","high_clouds","clouds","storm_clouds","hills","near","ground"]:
-			var path := "res://assets/districts/c%d/%s.png" % [i+1,name]
+			var path := "res://assets/districts/c%d/%s.png" % [gd.scenery_id(i),name]
 			var texture := load(path) as Texture2D if ResourceLoader.exists(path) else null
 			check(texture != null and texture.get_width() > 0 and texture.get_height() > 0, "district texture: " + path)
 	for district in [9, 10]:

@@ -3,6 +3,7 @@ signal collected(kind: String)
 var kind := "mail"
 var _t := 0.0
 var _taken := false
+var manual_collection := false
 @onready var visual: Sprite2D = $Visual
 
 func _ready() -> void:
@@ -12,7 +13,8 @@ func _ready() -> void:
 		visual.texture = load("res://assets/stamp.png")
 	elif kind == "stamp":
 		visual.modulate = Color("#e9a8bf")
-	body_entered.connect(_on_body_entered)
+	if not manual_collection:
+		body_entered.connect(_on_body_entered)
 
 func _physics_process(delta: float) -> void:
 	if GameData.reduced_motion:
@@ -21,7 +23,18 @@ func _physics_process(delta: float) -> void:
 	visual.position.y = sin(_t) * 2.0
 
 func _on_body_entered(body: Node2D) -> void:
-	if body.name == "Player" and not _taken:
-		_taken = true
-		collected.emit(kind)
-		queue_free()
+	if body.name == "Player":
+		collect()
+
+
+func collect() -> void:
+	if _taken: return
+	_taken = true
+	collected.emit(kind)
+	queue_free()
+
+
+func endless_contact_rect() -> Rect2:
+	var shape_node: CollisionShape2D = $CollisionShape2D
+	var size: Vector2 = shape_node.shape.size
+	return Rect2(position+shape_node.position-size*0.5,size)

@@ -70,7 +70,7 @@ func _run() -> void:
 	# Existing menu entry is actually loaded before selecting a route.
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await frames(4)
-	for chapter in 8:
+	for chapter in gd.LEVELS.size():
 		await dispatch(chapter,1)
 		if failed:
 			print("FAIL route state ",game.status," time ",game._campaign_elapsed," pos ",game.player.position.x)

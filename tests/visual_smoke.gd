@@ -60,11 +60,11 @@ func assert_ok(condition: bool, message: String) -> void:
 
 func _run() -> void:
 	var gd := root.get_node("GameData")
-	gd.unlocked = 7
+	gd.unlocked = 9
 	gd.route_checkpoint.clear()
 	gd.xp = 1600
-	gd.records = [248,248,248,248,248,248,248,248] as Array[int]
-	gd.medals = [3,3,3,3,3,3,3,3] as Array[int]
+	gd.records = [248,248,248,248,248,248,248,248,248,248] as Array[int]
+	gd.medals = [3,3,3,3,3,3,3,3,3,3] as Array[int]
 	gd.voice_volume = 0 # Screenshots only; don't overlap real audio.
 	gd.apply_audio()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output))
@@ -96,7 +96,7 @@ func _run() -> void:
 	assert_ok(current_scene.current_screen=="city","actual touch schematic")
 	await picture("04b-city")
 	await click(Vector2(57,35))
-	await click(Vector2(350,241))
+	await click(Vector2(239,241))
 	await picture("04c-new-districts")
 	assert_ok(current_scene.find_child("Route5",true,false)!=null,"map page 2")
 	await click(Vector2(130,241))

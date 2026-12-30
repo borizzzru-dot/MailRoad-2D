@@ -50,26 +50,26 @@ def current_install_time():
     return match.group(1).strip(),info
 
 
-def upgrade_from_v15(w,h,previous,new):
+def upgrade_from_v16(w,h,previous,new):
     # Only use a dedicated emulator; this test must never uninstall a user's app.
     assert shell('getprop','ro.kernel.qemu').strip()=='1'
     adb('uninstall',PKG,timeout=120)
     adb('install',previous,timeout=120)
     launch()
-    first,info=current_install_time(); assert 'versionCode=15' in info
-    snap('12-baseline-v15')
+    first,info=current_install_time(); assert 'versionCode=16' in info
+    snap('12-baseline-v16')
     tap(396,159,w,h)
     tap(405,76,w,h)
     tap(130,178,w,h)
-    snap('13-baseline-v15-settings')
+    snap('13-baseline-v16-settings')
     # Real package manager upgrade over the old app with its untouched data.
     adb('install','-r',new,timeout=120)
     second,info=current_install_time()
-    assert 'versionCode=16' in info and second==first, 'Version upgrade did not preserve original install'
-    launch(); snap('14-upgrade-v16-home')
-    tap(396,159,w,h); snap('15-upgrade-v16-settings')
+    assert 'versionCode=17' in info and second==first, 'Version upgrade did not preserve original install'
+    launch(); snap('14-upgrade-v17-home')
+    tap(396,159,w,h); snap('15-upgrade-v17-settings')
     focused()
-    print('Real package upgrade v15 to v16, firstInstallTime preserved; inspect settings snapshots.',flush=True)
+    print('Real package upgrade v16 to v17, firstInstallTime preserved; inspect settings snapshots.',flush=True)
 
 
 def main():
@@ -99,7 +99,8 @@ def main():
     tap(336,64,w,h); _,_,routes=snap('02-route-selection'); assert routes!=home
     tap(413,28,w,h); _,_,city=snap('02a-city-scheme'); assert city!=routes
     tap(57,35,w,h); _,_,routes_again=snap('02a-city-return'); assert routes_again!=city
-    tap(350,241,w,h); _,_,new_districts=snap('02b-new-districts'); assert new_districts!=routes
+    tap(239,241,w,h); _,_,new_districts=snap('02b-new-districts'); assert new_districts!=routes
+    tap(388,241,w,h); _,_,russian_cities=snap('02b-russian-cities'); assert russian_cities!=new_districts
     tap(130,241,w,h); _,_,first_districts=snap('02c-first-districts'); assert first_districts!=new_districts
     tap(130,120,w,h); _,_,dialog=snap('03-russian-dialogue'); assert dialog!=routes
     tap(82,234,w,h); time.sleep(1); _,_,game=snap('04-gameplay'); assert game!=dialog
@@ -123,7 +124,7 @@ def main():
     tap(240,137,w,h,delay=8); _,_,updated=snap('11-update-check')
     assert updated!=update_panel, 'Native update check did not visibly respond'
     focused(); print('Real signed APK installed and exercised; inspect recorded UI frames.',flush=True)
-    if len(sys.argv)>2: upgrade_from_v15(w,h,sys.argv[2],sys.argv[1])
+    if len(sys.argv)>2: upgrade_from_v16(w,h,sys.argv[2],sys.argv[1])
 
 if __name__=='__main__':
     try:

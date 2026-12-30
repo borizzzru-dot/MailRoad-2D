@@ -143,7 +143,7 @@ static func _configure_sprite(node: Sprite2D, layer: Array, tex: Texture2D, dist
 
 static func apply_to(main: Node, chapter: int, reduce_motion: bool = false) -> void:
 	# Used to populate the initial district (or explicitly reset the scene).
-	var district := clampi(chapter, 1, 10)
+	var district := clampi(chapter, 1, 12)
 	var state := main.get_node_or_null(BLEND_NODE) as BlendState
 	if state != null:
 		state.cancel()
@@ -162,7 +162,7 @@ static func apply_to(main: Node, chapter: int, reduce_motion: bool = false) -> v
 
 
 static func transition_to(main: Node, chapter: int, reduce_motion: bool = false, seconds: float = 2.8) -> void:
-	var district := clampi(chapter, 1, 10)
+	var district := clampi(chapter, 1, 12)
 	if not main.has_meta(DISTRICT_META):
 		apply_to(main, district, reduce_motion)
 		return

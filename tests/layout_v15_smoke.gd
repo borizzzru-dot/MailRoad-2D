@@ -14,7 +14,7 @@ func _run() -> void:
 		print("OK difficulty ",diff," 180 seconds; start 180; end ",gd.CAMPAIGN_FINAL_SPEEDS[diff])
 	var minimum := INF
 	var variation := 0
-	for chapter in 8:
+	for chapter in gd.LEVELS.size():
 		var a: Dictionary = Layout.campaign(chapter,gd.LEVELS[chapter].length,125)
 		var b: Dictionary = Layout.campaign(chapter,gd.LEVELS[chapter].length,126)
 		assert(a.entries != b.entries)

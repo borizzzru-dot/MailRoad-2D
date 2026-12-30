@@ -13,7 +13,9 @@ const LEVELS := [
 	{"name":"Рыночная площадь","district":"Торговый квартал","weather":"Солнечно","length":43200.0,"speed":180.0,"description":"Приглашения к городскому празднику. Помогите пекарю и соседям."},
 	{"name":"Горный пригород","district":"Горная улица","weather":"Облачно","length":43200.0,"speed":180.0,"description":"Срочная почта врачу и жителям дальнего пригорода."},
 	{"name":"Старый порт","district":"Причалы","weather":"Дождь","length":43200.0,"speed":180.0,"description":"Привезите долгожданные письма семьям моряков."},
-	{"name":"Праздничный центр","district":"Главная площадь","weather":"Вечер","length":43200.0,"speed":180.0,"description":"Объедините восемь районов города на большом празднике."}
+	{"name":"Праздничный центр","district":"Главная площадь","weather":"Вечер","length":43200.0,"speed":180.0,"description":"Объедините восемь районов города на большом празднике."},
+	{"name":"Москва","district":"Кремль и Красная площадь","weather":"Солнечно","length":43200.0,"speed":180.0,"seed":11019,"scenery":11,"description":"Отнесите письма жителям столицы: Кремль, Красная площадь, набережная Москвы-реки."},
+	{"name":"Йошкар-Ола","district":"Набережная Брюгге","weather":"Облачно","length":43200.0,"speed":180.0,"seed":12023,"scenery":12,"description":"Доставьте открытки вдоль Малой Кокшаги и на Патриаршую площадь."}
 ]
 const DIALOGUES := [
 	[["Сакура","Я Сакура. Сегодня мой первый маршрут в этом городе!"],
@@ -71,7 +73,9 @@ const DIALOGUES := [
 	["Сакура","Завтра начнётся новая история. И я с радостью отправлюсь в путь!"],
 	["Мэр","Посмотри, жители украсили площадь ради нашего праздника!"],
 	["Сакура","Не могу поверить, сколько друзей я нашла в этом городе."],
-	["Мэр","Сегодня весь город благодарит тебя. Эта победа твоя!"]]
+	["Мэр","Сегодня весь город благодарит тебя. Эта победа твоя!"]],
+	[["Сакура", "Москва! Вот и Кремль. Сегодня меня ждут новые адреса."], ["Начальница почты", "Передай письма жителям столицы. Удачи на маршруте!"], ["Сакура", "Куранты бьют. Пора спешить!"], ["Сакура", "Все письма доставлены! Следующий город — Йошкар-Ола."], ["Сакура", "Как красиво переливаются купола собора!"], ["Начальница почты", "Ещё несколько адресов у Москвы-реки."], ["Сакура", "Успею! Спасибо, Москва, за этот чудесный день."]],
+	[["Сакура", "Йошкар-Ола встречает меня яркими домиками у реки."], ["Начальница почты", "На набережной тебя ждут открытки и письма."], ["Сакура", "Я найду каждый адрес. У нас всё получится!"], ["Сакура", "До свидания, Йошкар-Ола! Письма теперь у жителей."], ["Сакура", "Как приятно гулять у реки!"], ["Начальница почты", "Патриаршая площадь. Там последняя доставка."], ["Сакура", "Уже близко! Мне очень понравился этот город."]]
 ]
 const QUESTS := [
 	{"type":"stamps","goal":3,"name":"Марки для коллекции"},
@@ -81,12 +85,14 @@ const QUESTS := [
 	{"type":"letters","goal":15,"name":"Приглашения соседям"},
 	{"type":"stamps","goal":5,"name":"Горные открытки"},
 	{"type":"ducks","goal":7,"name":"Под портовыми навесами"},
-	{"type":"hits","goal":2,"name":"Безупречный праздник"}
+	{"type":"hits","goal":2,"name":"Безупречный праздник"},
+	{"type":"letters","goal":15,"name":"Столичные письма"},
+	{"type":"ducks","goal":6,"name":"Безопасный путь к площади"}
 ]
 var unlocked := 0
 var endless_best := 0
-var records: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
-var medals: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
+var records: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var medals: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 var difficulty := 1
 var effects_volume := 0.8
 var voice_volume := 1.0
@@ -101,7 +107,7 @@ var route_checkpoint: Dictionary = {}
 var route_difficulty := 1
 var total_deliveries := 0
 var total_stamps := 0
-var quest_medals: Array[bool] = [false,false,false,false,false,false,false,false]
+var quest_medals: Array[bool] = [false,false,false,false,false,false,false,false,false,false]
 var xp := 0
 
 
@@ -125,6 +131,8 @@ func load_save() -> void:
 		records[i] = maxi(0, int(cfg.get_value("story", "score_%d" % i, 0)))
 		medals[i] = clampi(int(cfg.get_value("story", "medal_%d" % i, 0)), 0, 3)
 	if medals[3] > 0: unlocked = maxi(unlocked, 4)
+	if medals[7] > 0: unlocked = maxi(unlocked, 8)
+	if medals[8] > 0: unlocked = maxi(unlocked, 9)
 	# Migrate existing medal/score arrays and infer earned experience once.
 	xp = maxi(0, int(cfg.get_value("progress", "xp", completed_routes() * 150)))
 	total_deliveries = maxi(0, int(cfg.get_value("progress", "deliveries", completed_routes() * 3)))
@@ -260,6 +268,10 @@ func store_checkpoint(state: Dictionary) -> void:
 	route_checkpoint.difficulty = route_difficulty
 	save_progress()
 
+
+func scenery_id(index: int) -> int:
+	var i := clampi(index, 0, LEVELS.size()-1)
+	return int(LEVELS[i].get("scenery", i+1))
 
 func campaign_speed_at(seconds: float, diff: int = -1) -> float:
 	var d := route_difficulty if diff<0 else clampi(diff,0,2)
