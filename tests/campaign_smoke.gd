@@ -39,9 +39,15 @@ func _run() -> void:
 	gd = root.get_node("GameData")
 	# This smoke is run with separate XDG_DATA_HOME. It deliberately verifies persistence.
 	gd.unlocked = 0
-	gd.records = [0,0,0,0] as Array[int]
-	gd.medals = [0,0,0,0] as Array[int]
+	gd.records = [0,0,0,0,0,0,0,0] as Array[int]
+	gd.medals = [0,0,0,0,0,0,0,0] as Array[int]
+	gd.quest_medals = [false,false,false,false,false,false,false,false] as Array[bool]
 	gd.difficulty = 1
+	gd.route_difficulty = 1
+	gd.xp = 0
+	gd.total_deliveries = 0
+	gd.total_stamps = 0
+	gd.route_checkpoint.clear()
 	gd.endless_best = 0
 	gd.reduced_motion = false
 	gd.voice_volume = 1.0
@@ -52,6 +58,9 @@ func _run() -> void:
 	check(menu.current_screen == "home", "real menu entered")
 	check(await press_text(menu, "Настройки"), "settings reachable")
 	check(menu.current_screen == "settings", "settings Russian page")
+	check(await press_text(menu,"Озвучка"),"voice notices reachable")
+	check(menu.current_screen=="licenses","license view")
+	check(await press_text(menu,"Назад"),"license back")
 	check(await press_text(menu, "Меньше движения: нет"), "reduced motion toggle")
 	check(gd.reduced_motion, "reduced motion enabled")
 	check(await press_text(menu, "Меньше движения: да"), "reduced motion toggled off")
@@ -59,7 +68,13 @@ func _run() -> void:
 	check(menu.current_screen == "update", "update section")
 	check(await press_text(menu, "Назад"), "update back")
 	check(await press_text(menu, "Назад"), "settings back")
-	check(await press_text(menu, "История  ·  0 / 4"), "campaign chapter chooser")
+	check(await press_text(menu, "Карта города  ·  0 / 8"), "campaign chapter chooser")
+	check(await press_text(menu,"Схема"),"city overview accessible")
+	check(menu.current_screen=="city" and menu.find_child("CityNode8",true,false)!=null,"connected city has 8 districts")
+	check(await press_text(menu,"Назад"),"city overview back")
+	check(await press_text(menu,"Новые районы · 5–8"),"new districts page")
+	check(menu.find_child("Route5",true,false)!=null,"new route cards available")
+	check(await press_text(menu,"Старый город · 1–4"),"first map page restored")
 	var route1: Button = menu.find_child("Route1", true, false)
 	var route2: Button = menu.find_child("Route2", true, false)
 	check(route1 != null and not route1.disabled and route2 != null and route2.disabled, "initial route unlocked only")
@@ -91,32 +106,27 @@ func _run() -> void:
 	gd.configure_run("story", 0, true)
 	game._change("res://scenes/main.tscn")
 	await wait_frames(4)
-	for chapter in 4:
+	for chapter in 8:
 		game = current_scene
 		if game.status == "dialogue":
 			await press_text(game, "Пропустить")
-		var cap := 8200
+		var cap := 13000
 		for n in cap:
 			if game.status == "dialogue":
 				await press_text(game, "Пропустить")
 			if game.status == "result" or game.status == "failed":
 				break
-			if game.status == "running" and game.player.is_on_floor():
-				var nearest := INF
-				for obs in get_nodes_in_group("obstacles"):
-					var delta: float = obs.position.x - game.player.position.x
-					if delta > 0:
-						nearest = minf(nearest, delta)
-				if nearest < game.speed * 0.30:
-					game.player.request_jump()
+			if game.status == "running":
+				steer()
 			await wait_frames(1)
-		check(game.status == "result" and game.delivered == 3, "chapter %d complete through live physics, all 3 delivery gates (score %d, stamps %d, health %d)" % [chapter+1,game.score,game.stamps,game.hearts])
+		check(game.status == "result" and game.delivered == 4, "chapter %d complete through live physics, all 4 delivery gates (score %d, stamps %d, health %d)" % [chapter+1,game.score,game.stamps,game.hearts])
 		if failed:
 			print("Failure state: ", game.status, " x=",game.player.position.x," bag=",game.bag," delivered=",game.delivered)
 			quit(1)
 			return
 		check(gd.medals[chapter] > 0 and gd.records[chapter] > 0, "chapter %d score/medal saved" % (chapter+1))
-		if chapter < 3:
+		check(gd.quest_medals[chapter], "chapter %d optional objective completed" % (chapter+1))
+		if chapter < 7:
 			check(await press_text(game, "Дальше"), "next chapter button")
 			await wait_frames(8)
 
@@ -125,19 +135,14 @@ func _run() -> void:
 	await wait_frames(30)
 	game = current_scene
 	check(game._endless and game.status == "running", "endless running")
-	for n in 1200:
+	for n in 2000:
 		if game.status != "running": break
-		if game.player.is_on_floor():
-			var nearest := INF
-			for obs in get_nodes_in_group("obstacles"):
-				var delta: float = obs.position.x-game.player.position.x
-				if delta > 0: nearest = minf(nearest,delta)
-			if nearest < game.speed*0.30: game.player.request_jump()
+		steer()
 		await wait_frames(1)
 	check(game.score > 0 and game.stamps > 0 and game.delivered > 0, "endless letters + stamps + delivery")
 	var prev: int = game.score
 	game.hearts = 1
-	for n in 240:
+	for n in 450:
 		if game.status == "failed": break
 		await wait_frames(1)
 	check(game.status == "failed", "obstacle collision ends last heart")
@@ -145,7 +150,8 @@ func _run() -> void:
 	check(await press_text(game, "Главное меню"), "failed screen returns menu")
 	await wait_frames(4)
 	gd.load_save()
-	check(gd.unlocked == 3 and gd.medals[3] > 0 and gd.endless_best >= prev, "save restores progression, medals, endless record")
+	check(gd.unlocked == 7 and gd.medals[7] > 0 and gd.endless_best >= prev, "save restores progression, medals, endless record")
+	check(gd.total_deliveries >= 32 and gd.xp > 2000 and gd.rank() >= 4, "experience, route progress and rank rewards retained")
 	# A deliberately missed gate must fail without recording completion and permit retry.
 	gd.configure_run("story", 0, true)
 	change_scene_to_file("res://scenes/main.tscn")
@@ -163,10 +169,22 @@ func _run() -> void:
 	check(game.status == "failed" and game.delivered == 1, "insufficient letters fails next gate, no duplicate delivery")
 	check(await press_text(game, "С контрольной точки"), "checkpoint retry button")
 	check(game.status == "running" and game.delivered == 1 and game.score == checkpoint_score and absf(game.player.position.x - checkpoint_x) < 16.0, "checkpoint restores score, restored destination and position")
+	var saved_seed: int = gd.run_seed
+	var saved_pos: float = gd.route_checkpoint.x
+	game._return_to_menu()
+	await wait_frames(4)
+	gd.load_save()
+	check(gd.can_resume(0), "checkpoint persisted to local save")
+	gd.configure_run("story",0,false,true)
+	change_scene_to_file("res://scenes/main.tscn")
+	await wait_frames(5)
+	game = current_scene
+	check(game.delivered==1 and gd.run_seed == saved_seed and absf(game.player.position.x-saved_pos)<20, "resume exact seeded route from persisted checkpoint")
 	for i in 3:
-		gd.difficulty = i
-		check(gd.max_health() == [4,3,2][i], "difficulty %d health model" % i)
+		gd.route_difficulty = i
+		check(gd.max_health() == [4,3,2][i] + (1 if gd.rank()>=4 else 0), "difficulty %d health model" % i)
 	gd.difficulty = 1
+	gd.route_difficulty = 1
 	game._stop_audio()
 	game._return_to_menu()
 	await wait_frames(10)
@@ -174,3 +192,19 @@ func _run() -> void:
 	OS.delay_msec(400)
 	await wait_frames(10)
 	quit(1 if failed else 0)
+
+
+func steer() -> void:
+	var nearest: Node2D = null
+	var nearest_dx := INF
+	var duck := false
+	for obs in get_nodes_in_group("obstacles"):
+		var dx: float = obs.position.x - game.player.position.x
+		if obs.kind == 6 and dx > -42.0 and dx < 95.0:
+			duck = true
+		elif obs.kind != 6 and dx > 0 and dx < nearest_dx:
+			nearest_dx = dx
+			nearest = obs
+	game.player.set_crouch(duck,"test")
+	if not duck and game.player.is_on_floor() and nearest != null and nearest_dx < game.speed*0.30:
+		game.player.request_jump()

@@ -4,7 +4,7 @@ on:
     inputs:
       tag:
         description: Тег тестируемого черновика релиза
-        default: v14.0
+        default: v15.0
         required: true
         type: string
 permissions:

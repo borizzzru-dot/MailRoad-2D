@@ -65,13 +65,25 @@ def main():
         pass
     w,h,home=snap('01-main-menu')
     tap(336,64,w,h); _,_,routes=snap('02-route-selection'); assert routes!=home
-    tap(130,130,w,h); _,_,dialog=snap('03-russian-dialogue'); assert dialog!=routes
+    tap(413,28,w,h); _,_,city=snap('02a-city-scheme'); assert city!=routes
+    tap(57,35,w,h); _,_,routes_again=snap('02a-city-return'); assert routes_again!=city
+    tap(350,241,w,h); _,_,new_districts=snap('02b-new-districts'); assert new_districts!=routes
+    tap(130,241,w,h); _,_,first_districts=snap('02c-first-districts'); assert first_districts!=new_districts
+    tap(130,120,w,h); _,_,dialog=snap('03-russian-dialogue'); assert dialog!=routes
     tap(82,234,w,h); time.sleep(1); _,_,game=snap('04-gameplay'); assert game!=dialog
     tap(250,150,w,h,delay=.1); snap('05-jump')
+    time.sleep(.8)
+    # Actual Android input holds the lower-left crouch control; capture while held.
+    scale=min(w/480,h/270); cx=round((w-480*scale)/2+69*scale); cy=round((h-270*scale)/2+252*scale)
+    hold=subprocess.Popen(['adb','-e','shell','input','swipe',str(cx),str(cy),str(cx),str(cy),'1600'], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    time.sleep(.45); snap('05b-crouch-held'); hold.communicate(timeout=7); assert hold.returncode==0
+    time.sleep(.35); snap('05c-crouch-release')
     tap(444,23,w,h); _,_,paused=snap('06-pause'); assert paused!=game
     tap(240,154,w,h); snap('07-resume')
     launch(); snap('08-relaunch')
     tap(396,159,w,h); _,_,settings=snap('09-settings'); assert settings!=home
+    tap(407,28,w,h); _,_,notices=snap('09b-voice-notices'); assert notices!=settings
+    tap(57,35,w,h); _,_,settings_return=snap('09c-settings-return'); assert settings_return!=notices
     tap(239,224,w,h,delay=1); _,_,update_panel=snap('10-update-panel')
     assert update_panel!=settings, 'Update panel did not open'
     tap(240,137,w,h,delay=8); _,_,updated=snap('11-update-check')

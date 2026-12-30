@@ -1,0 +1,54 @@
+{
+  "roles": {
+    "Сакура": [
+      "tera",
+      "ru_f1"
+    ],
+    "Начальница почты": [
+      "tera",
+      "ru_f2"
+    ],
+    "Садовник": [
+      "tera",
+      "ru_m5"
+    ],
+    "Смотритель": [
+      "tera",
+      "ru_m1"
+    ],
+    "Пассажирка": [
+      "dialogs",
+      1
+    ],
+    "Пекарь": [
+      "tera",
+      "ru_m5"
+    ],
+    "Врач": [
+      "tera",
+      "ru_f2"
+    ],
+    "Капитан": [
+      "tera",
+      "ru_m1"
+    ],
+    "Мэр": [
+      "tera",
+      "ru_m1"
+    ]
+  },
+  "teacher_lines": [
+    "c2_02",
+    "c2_05",
+    "c2_07",
+    "c5_03",
+    "c6_02",
+    "c6_05",
+    "c6_07",
+    "c7_02",
+    "c7_05",
+    "c7_07",
+    "c8_07"
+  ],
+  "note": "TeraTTSv2 teacher and distilled keep the same role timbre; use manifest seeds and segments for chosen takes."
+}

@@ -2,33 +2,87 @@ extends Node
 ## One local save, keeping legacy v13 endless score intact.
 const SAVE_PATH := "user://save.cfg"
 const LEVELS := [
-	{"name": "Первый маршрут", "district": "Утренний квартал", "weather": "Солнечно", "length": 3150.0, "speed": 160.0, "seed": 1014, "description": "Первый день Сакуры в городской почте. Разнесите письма по трём адресам."},
-	{"name": "Сакуровый парк", "district": "Весенний парк", "weather": "Облачно", "length": 3800.0, "speed": 176.0, "seed": 2029, "description": "Открытка с таинственным адресом приводит Сакуру в цветущий парк."},
-	{"name": "Письмо под дождём", "district": "Набережная", "weather": "Дождь", "length": 4500.0, "speed": 192.0, "seed": 3043, "description": "Дождь, ветер и долгожданная встреча у речной станции."},
-	{"name": "Вечерний вокзал", "district": "Сумерки", "weather": "Вечер", "length": 5100.0, "speed": 208.0, "seed": 4057, "description": "Последний маршрут связывает судьбы соседей и их маленькой почты."}
+	{"name": "Первый маршрут", "district": "Утренний квартал", "weather": "Солнечно", "length": 22600.0, "speed": 160.0, "seed": 1014, "description": "Первый день Сакуры в городской почте. Разнесите письма по четырём адресам."},
+	{"name": "Сакуровый парк", "district": "Весенний парк", "weather": "Облачно", "length": 24400.0, "speed": 176.0, "seed": 2029, "description": "Открытка с таинственным адресом приводит Сакуру в цветущий парк."},
+	{"name": "Письмо под дождём", "district": "Набережная", "weather": "Дождь", "length": 26400.0, "speed": 192.0, "seed": 3043, "description": "Дождь, ветер и долгожданная встреча у речной станции."},
+	{"name": "Вечерний вокзал", "district": "Сумерки", "weather": "Вечер", "length": 28400.0, "speed": 208.0, "seed": 4057, "description": "Последний маршрут связывает судьбы соседей и их маленькой почты."},
+	{"name":"Рыночная площадь","district":"Торговый квартал","weather":"Солнечно","length":30000.0,"speed":190.0,"description":"Приглашения к городскому празднику. Помогите пекарю и соседям."},
+	{"name":"Горный пригород","district":"Горная улица","weather":"Облачно","length":31500.0,"speed":198.0,"description":"Срочная почта врачу и жителям дальнего пригорода."},
+	{"name":"Старый порт","district":"Причалы","weather":"Дождь","length":33200.0,"speed":206.0,"description":"Привезите долгожданные письма семьям моряков."},
+	{"name":"Праздничный центр","district":"Главная площадь","weather":"Вечер","length":35000.0,"speed":215.0,"description":"Объедините восемь районов города на большом празднике."}
 ]
 const DIALOGUES := [
 	[["Сакура","Я Сакура. Сегодня мой первый маршрут в этом городе!"],
 	["Начальница почты","Добро пожаловать! Если мы успеем доставить письма, наш участок останется открытым."],
 	["Сакура","Тогда начнём. Ни одно письмо не останется без адресата."],
-	["Сакура","Все письма на месте. А что это за конверт без марки?"]],
+	["Сакура","Все письма на месте. А что это за конверт без марки?"],
+	["Сакура","Первое письмо доставлено! Ура, у меня получилось!"],
+	["Начальница почты","Молодец, Сакура. Не спеши на поворотах, впереди ещё несколько домов."],
+	["Сакура","Поняла! Буду внимательнее."]],
 	[["Сакура","В парке пахнет весной. Кажется, адрес на старом конверте ведёт сюда."],
 	["Садовник","Помню этот почерк! Автор письма давно работал на набережной."],
 	["Сакура","Спасибо! Соберу открытки и отнесу их жителям."],
-	["Сакура","Следующая остановка — набережная!"]],
+	["Сакура","Следующая остановка — набережная!"],
+	["Садовник","Смотри, сакура раскрыла свои первые цветы. Какой чудесный день!"],
+	["Сакура","Как красиво! Я запомню это место."],
+	["Садовник","Жители парка уже ждут свои открытки. Удачи тебе!"]],
 	[["Сакура","Начался дождь. Главное — не промочить письма."],
 	["Смотритель","Да, это письмо ждали много лет. Его получатель у вечернего поезда."],
 	["Сакура","Значит, ещё не поздно. Я успею на вокзал!"],
-	["Сакура","Дождь стихает. Осталось совсем немного."]],
+	["Сакура","Дождь стихает. Осталось совсем немного."],
+	["Сакура","Ох, какой сильный ветер! Но я не сдамся."],
+	["Смотритель","Не бойся дождя. Под навесом можно пройти, если пригнуться."],
+	["Сакура","Спасибо за совет! Теперь я знаю, как добраться до причала."]],
 	[["Сакура","Последний адрес. Надеюсь, поезд ещё здесь."],
 	["Пассажирка","Это письмо от моей старой подруги! Я думала, она меня забыла."],
 	["Начальница почты","Жители решили помочь нашему участку. Благодаря тебе почта продолжит работать!"],
-	["Сакура","Каждое письмо — маленькая история. Завтра будет новый маршрут!"]]
+	["Сакура","Каждое письмо — маленькая история. Завтра будет новый маршрут!"],
+	["Пассажирка","Я так волнуюсь. Неужели письмо всё-таки нашлось?"],
+	["Сакура","Да, оно у меня! Осторожно, конверт очень старый."],
+	["Пассажирка","Спасибо тебе, дорогая. Теперь я снова верю в чудеса."]],
+	[["Сакура","Сегодня я возьму маршрут по рыночной площади. Здесь всегда кипит жизнь!"],
+	["Пекарь","Спасибо, Сакура! Теперь я знаю, когда приедет мука. Без твоего письма мы бы не успели к празднику."],
+	["Сакура","Я помогу соседям подготовиться. Отнесу приглашения дальше!"],
+	["Сакура","Рынок готов к празднику. Остались адреса в горном пригороде."],
+	["Пекарь","Пахнет свежим хлебом! Заходи, когда закончишь маршрут."],
+	["Сакура","Обязательно! Я уже почти добралась до следующих адресов."],
+	["Пекарь","Ты настоящий друг нашего квартала!"]],
+	[["Сакура","За холмом новый район. Дорога непростая, зато столько интересных мест!"],
+	["Врач","Эти письма очень важны. Спасибо, что добралась до нас!"],
+	["Сакура","Я стала увереннее. Даже длинный маршрут уже не пугает."],
+	["Сакура","Все адреса найдены. Пора к старому порту!"],
+	["Врач","Возможно, дорога будет трудной. Береги себя, хорошо?"],
+	["Сакура","Конечно! Я стану сильнее с каждым маршрутом."],
+	["Врач","Как приятно видеть твою улыбку! Спасибо за помощь."]],
+	[["Сакура","У воды поднялся ветер. Буду беречь сумку и письма."],
+	["Капитан","Много лет я плавал по морям, а теперь жду весточки от семьи."],
+	["Сакура","Вот ваше письмо! Увидимся на городском празднике."],
+	["Сакура","Теперь у меня есть приглашение для всего города."],
+	["Капитан","Ах, родной берег! Здесь даже шторм кажется добрым."],
+	["Сакура","Я переживала, что ветер помешает доставить письма. Но они целы!"],
+	["Капитан","Отличная работа! В порту тебя теперь все знают."]],
+	[["Сакура","На главной площади зажигаются фонари. Последний маршрут!"],
+	["Мэр","Сакура, ты связала все районы города. Мы благодарны тебе за заботу."],
+	["Сакура","Теперь я понимаю: работа почтальона — не только доставка, но и дружба."],
+	["Сакура","Завтра начнётся новая история. И я с радостью отправлюсь в путь!"],
+	["Мэр","Посмотри, жители украсили площадь ради нашего праздника!"],
+	["Сакура","Не могу поверить, сколько друзей я нашла в этом городе."],
+	["Мэр","Сегодня весь город благодарит тебя. Эта победа твоя!"]]
+]
+const QUESTS := [
+	{"type":"stamps","goal":3,"name":"Марки для коллекции"},
+	{"type":"letters","goal":14,"name":"Открытки для парка"},
+	{"type":"ducks","goal":5,"name":"Безопасный проход"},
+	{"type":"hits","goal":3,"name":"Сберечь старое письмо"},
+	{"type":"letters","goal":15,"name":"Приглашения соседям"},
+	{"type":"stamps","goal":5,"name":"Горные открытки"},
+	{"type":"ducks","goal":7,"name":"Под портовыми навесами"},
+	{"type":"hits","goal":2,"name":"Безупречный праздник"}
 ]
 var unlocked := 0
 var endless_best := 0
-var records: Array[int] = [0, 0, 0, 0]
-var medals: Array[int] = [0, 0, 0, 0]
+var records: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
+var medals: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
 var difficulty := 1
 var effects_volume := 0.8
 var voice_volume := 1.0
@@ -37,6 +91,14 @@ var subtitles := true
 var mode := "story"
 var route := 0
 var skip_intro := false
+var run_seed: int = 0
+var resume_route: bool = false
+var route_checkpoint: Dictionary = {}
+var route_difficulty := 1
+var total_deliveries := 0
+var total_stamps := 0
+var quest_medals: Array[bool] = [false,false,false,false,false,false,false,false]
+var xp := 0
 
 
 func _ready() -> void:
@@ -58,6 +120,18 @@ func load_save() -> void:
 	for i in LEVELS.size():
 		records[i] = maxi(0, int(cfg.get_value("story", "score_%d" % i, 0)))
 		medals[i] = clampi(int(cfg.get_value("story", "medal_%d" % i, 0)), 0, 3)
+	if medals[3] > 0: unlocked = maxi(unlocked, 4)
+	# Migrate existing medal/score arrays and infer earned experience once.
+	xp = maxi(0, int(cfg.get_value("progress", "xp", completed_routes() * 150)))
+	total_deliveries = maxi(0, int(cfg.get_value("progress", "deliveries", completed_routes() * 3)))
+	total_stamps = maxi(0, int(cfg.get_value("progress", "stamps", 0)))
+	route_checkpoint.clear()
+	for i in LEVELS.size():
+		quest_medals[i] = bool(cfg.get_value("story","quest_%d"%i,false))
+	if int(cfg.get_value("checkpoint", "schema", 0)) == 15:
+		var saved = cfg.get_value("checkpoint", "state", {})
+		if saved is Dictionary and int(saved.get("route", -1)) >= 0 and int(saved.get("route", -1)) < LEVELS.size() and int(saved.get("delivered", 0)) > 0 and int(saved.get("delivered", 0)) < 4:
+			route_checkpoint = saved
 	difficulty = clampi(int(cfg.get_value("settings", "difficulty", 1)), 0, 2)
 	effects_volume = clampf(float(cfg.get_value("settings", "effects", 0.8)), 0.0, 1.0)
 	voice_volume = clampf(float(cfg.get_value("settings", "voice", 1.0)), 0.0, 1.0)
@@ -74,6 +148,12 @@ func save_progress() -> bool:
 	for i in LEVELS.size():
 		cfg.set_value("story", "score_%d" % i, records[i])
 		cfg.set_value("story", "medal_%d" % i, medals[i])
+		cfg.set_value("story","quest_%d"%i,quest_medals[i])
+	cfg.set_value("progress", "xp", xp)
+	cfg.set_value("progress", "deliveries", total_deliveries)
+	cfg.set_value("progress", "stamps", total_stamps)
+	cfg.set_value("checkpoint", "schema", 15)
+	cfg.set_value("checkpoint", "state", route_checkpoint)
 	cfg.set_value("settings", "difficulty", difficulty)
 	cfg.set_value("settings", "effects", effects_volume)
 	cfg.set_value("settings", "voice", voice_volume)
@@ -85,10 +165,21 @@ func save_progress() -> bool:
 	return DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE_PATH + ".tmp"), ProjectSettings.globalize_path(SAVE_PATH)) == OK
 
 
-func configure_run(new_mode: String, new_route: int = 0, no_intro: bool = false) -> void:
+func configure_run(new_mode: String, new_route: int = 0, no_intro: bool = false, continue_saved: bool = false) -> void:
 	mode = "endless" if new_mode == "endless" else "story"
 	route = clampi(new_route, 0, LEVELS.size() - 1)
 	skip_intro = no_intro
+	resume_route = continue_saved and can_resume(route)
+	if resume_route:
+		run_seed = int(route_checkpoint.seed)
+		route_difficulty = clampi(int(route_checkpoint.get("difficulty", difficulty)), 0, 2)
+		skip_intro = true
+	else:
+		run_seed = int(Time.get_ticks_usec()) ^ randi()
+		route_difficulty = difficulty
+		if mode == "story" and can_resume(route):
+			route_checkpoint.clear()
+			save_progress()
 
 
 func save_record(score: int) -> void:
@@ -97,9 +188,19 @@ func save_record(score: int) -> void:
 		save_progress()
 
 
-func finish_route(index: int, score: int, medal: int, success: bool) -> void:
+func finish_route(index: int, score: int, medal: int, success: bool, delivered_count: int = 4, stamp_count: int = 0, bonus_quest: bool = false) -> void:
 	if not success or index < 0 or index >= LEVELS.size():
 		return
+	var old_medal := medals[index]
+	var old_score := records[index]
+	xp += (150 if old_medal == 0 else 20) + floori(maxi(0, score - old_score) / 8.0) + maxi(0, medal - old_medal) * 30
+	total_deliveries += delivered_count
+	total_stamps += stamp_count
+	if bonus_quest and not quest_medals[index]:
+		quest_medals[index] = true
+		xp += 80
+	if can_resume(index):
+		route_checkpoint.clear()
 	records[index] = maxi(records[index], score)
 	medals[index] = maxi(medals[index], clampi(medal, 1, 3))
 	unlocked = maxi(unlocked, mini(index + 1, LEVELS.size() - 1))
@@ -107,11 +208,11 @@ func finish_route(index: int, score: int, medal: int, success: bool) -> void:
 
 
 func speed_multiplier() -> float:
-	return [0.85, 1.0, 1.12][difficulty]
+	return [0.85, 1.0, 1.12][route_difficulty]
 
 
 func max_health() -> int:
-	return [4, 3, 2][difficulty]
+	return [4, 3, 2][route_difficulty] + (1 if rank() >= 4 else 0)
 
 
 func apply_audio() -> void:
@@ -120,3 +221,23 @@ func apply_audio() -> void:
 		if idx >= 0:
 			AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(0.001, spec[1])))
 			AudioServer.set_bus_mute(idx, spec[1] <= 0.0)
+
+
+func completed_routes() -> int:
+	return medals.filter(func(x): return x > 0).size()
+
+func rank() -> int:
+	return clampi(1 + floori(xp / 350.0), 1, 8)
+
+func rank_name() -> String:
+	return ["Стажёр", "Почтальон", "Знаток района", "Опытный курьер", "Проводник города", "Мастер доставки", "Друг города", "Легенда почты"][rank() - 1]
+
+func can_resume(index: int) -> bool:
+	return not route_checkpoint.is_empty() and int(route_checkpoint.get("route", -1)) == index
+
+func store_checkpoint(state: Dictionary) -> void:
+	route_checkpoint = state.duplicate(true)
+	route_checkpoint.seed = run_seed
+	route_checkpoint.route = route
+	route_checkpoint.difficulty = route_difficulty
+	save_progress()

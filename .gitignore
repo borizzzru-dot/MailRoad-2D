@@ -10,3 +10,8 @@ build/
 *.p12
 *.log
 local.properties
+
+__pycache__/
+*.pyc
+
+*.import

@@ -1,6 +1,8 @@
 name: Сборка Mail Road Android
 on:
   workflow_dispatch:
+  push:
+    branches: ["candidate/v15*"]
 permissions:
   contents: read
 jobs:
@@ -46,10 +48,39 @@ jobs:
       - name: Импорт проекта и тесты
         run: |
           set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/mailroad-test-data"
+          mkdir -p "$XDG_DATA_HOME"
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y ffmpeg)
+          python3 tools/voice/verify_voice_pack.py
           godot --version
           godot --headless --editor --import --quit
+          godot --headless --script tests/layout_v15_smoke.gd
+          mkdir -p "$RUNNER_TEMP/mailroad-migration-data" "$RUNNER_TEMP/mailroad-crouch-data" "$RUNNER_TEMP/mailroad-endless-data"
+          XDG_DATA_HOME="$RUNNER_TEMP/mailroad-migration-data" godot --headless --script tests/save_migration_v15_smoke.gd
+          XDG_DATA_HOME="$RUNNER_TEMP/mailroad-crouch-data" godot --headless --fixed-fps 60 --script tests/crouch_v15_smoke.gd
+          XDG_DATA_HOME="$RUNNER_TEMP/mailroad-endless-data" godot --headless --fixed-fps 60 --script tests/endless_v15_smoke.gd
           if [ -f tests/campaign_smoke.gd ]; then godot --headless --fixed-fps 60 --script tests/campaign_smoke.gd; fi
           godot --headless --script tests/updater_panel_smoke.gd
+          godot --headless --script tests/v15_asset_smoke.gd
+          godot --headless --script tests/city_visual_smoke.gd
+          godot --headless --fixed-fps 60 --script tests/endless_weather_smoke.gd
+          if [ -f tests/sakura_v15_smoke.gd ]; then godot --headless --script tests/sakura_v15_smoke.gd; fi
+      - name: Проверка рендера восьми районов на Mesa
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/mailroad-visual-data"
+          mkdir -p "$XDG_DATA_HOME"
+          if ! command -v xvfb-run >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y xvfb xauth; fi
+          export LIBGL_ALWAYS_SOFTWARE=1
+          xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --script tests/city_visual_smoke.gd
+          if [ -f tests/visual_smoke.gd ]; then xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --script tests/visual_smoke.gd; fi
+          xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --script tests/endless_visual_v15_smoke.gd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MailRoad-v15-visual-checks
+          path: ${{ runner.temp }}/mailroad-visual-data/godot/app_userdata/Mail Road/mailroad*screen*
+          if-no-files-found: error
       - name: Экспорт Android без ключа
         shell: bash
         run: |

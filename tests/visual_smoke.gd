@@ -60,9 +60,11 @@ func assert_ok(condition: bool, message: String) -> void:
 
 func _run() -> void:
 	var gd := root.get_node("GameData")
-	gd.unlocked = 3
-	gd.records = [144, 144, 144, 144] as Array[int]
-	gd.medals = [3, 3, 3, 3] as Array[int]
+	gd.unlocked = 7
+	gd.route_checkpoint.clear()
+	gd.xp = 1600
+	gd.records = [248,248,248,248,248,248,248,248] as Array[int]
+	gd.medals = [3,3,3,3,3,3,3,3] as Array[int]
 	gd.voice_volume = 0 # Screenshots only; don't overlap real audio.
 	gd.apply_audio()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output))
@@ -77,6 +79,11 @@ func _run() -> void:
 		await click(Vector2(396,159),false)
 	await picture("02-settings")
 	if current_scene.current_screen=="settings":
+		await click(Vector2(405,28))
+		assert_ok(current_scene.current_screen=="licenses","actual touch license notices")
+		await picture("02b-voice-notices")
+		await click(Vector2(57,35))
+	if current_scene.current_screen=="settings":
 		await click(Vector2(239,224))
 		assert_ok(current_scene.current_screen=="update","actual touch updater")
 		await picture("03-update")
@@ -85,7 +92,15 @@ func _run() -> void:
 	await click(Vector2(336,64))
 	assert_ok(current_scene.current_screen=="routes","actual touch story menu")
 	await picture("04-routes")
-	await click(Vector2(130,130))
+	await click(Vector2(413,28))
+	assert_ok(current_scene.current_screen=="city","actual touch schematic")
+	await picture("04b-city")
+	await click(Vector2(57,35))
+	await click(Vector2(350,241))
+	await picture("04c-new-districts")
+	assert_ok(current_scene.find_child("Route5",true,false)!=null,"map page 2")
+	await click(Vector2(130,241))
+	await click(Vector2(130,120))
 	await wait_frame(6)
 	if not current_scene.has_method("_resume_run"):
 		push_error("Could not reach actual game from touch")
@@ -98,6 +113,21 @@ func _run() -> void:
 	assert_ok(level.status=="running","actual touch dialogue skip")
 	await wait_frame(8)
 	await picture("06-route1")
+	var touch := InputEventScreenTouch.new()
+	touch.index = 0
+	touch.position = Vector2(65,253)*scale_to_window
+	touch.pressed = true
+	Input.parse_input_event(touch)
+	await wait_frame(7)
+	assert_ok(level.player.crouching,"real touch hold crouches")
+	await picture("06b-crouch")
+	touch = InputEventScreenTouch.new()
+	touch.index = 0
+	touch.position = Vector2(65,253)*scale_to_window
+	touch.pressed = false
+	Input.parse_input_event(touch)
+	await wait_frame(5)
+	assert_ok(not level.player.crouching,"real touch release stands")
 	await click(Vector2(250,150))
 	assert_ok(level.player.visual.animation=="jump","actual touch jump")
 	await picture("07-jump")
@@ -107,7 +137,7 @@ func _run() -> void:
 	await click(Vector2(240,154))
 	assert_ok(level.status=="running","actual touch resume")
 	level._stop_audio()
-	for c in [1,2,3]:
+	for c in range(1,8):
 		gd.configure_run("story",c,true)
 		change_scene_to_file("res://scenes/main.tscn")
 		await wait_frame(14)
