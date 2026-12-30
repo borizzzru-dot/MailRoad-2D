@@ -1,0 +1,32 @@
+name: Инструменты проверки подписи Android
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/android-sign-tools.yml
+permissions:
+  contents: read
+jobs:
+  tools:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Подготовить инструменты AOSP
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager_path="$(find "${ANDROID_HOME}/cmdline-tools" -name sdkmanager -type f | head -1)"
+          test -n "$sdkmanager_path"
+          "$sdkmanager_path" --install "build-tools;36.1.0"
+          bt="${ANDROID_HOME}/build-tools/36.1.0"
+          mkdir -p tools/lib
+          cp "$bt/apksigner" "$bt/zipalign" "$bt/aapt2" tools/
+          cp "$bt/lib/apksigner.jar" tools/lib/
+          if [ -d "$bt/lib64" ]; then cp -a "$bt/lib64" tools/; fi
+          if [ -f "$bt/NOTICE.txt" ]; then cp "$bt/NOTICE.txt" tools/; fi
+          (cd tools; find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          tar -czf aosp-android-sign-tools.tar.gz tools
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aosp-android-sign-tools
+          path: aosp-android-sign-tools.tar.gz
+          retention-days: 1
