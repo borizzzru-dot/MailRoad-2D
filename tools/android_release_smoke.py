@@ -56,8 +56,10 @@ def main():
     tap(240,154,w,h); snap('07-resume')
     launch(); snap('08-relaunch')
     tap(396,159,w,h); _,_,settings=snap('09-settings'); assert settings!=home
-    tap(239,224,w,h,delay=5); _,_,updated=snap('10-update-check')
-    assert updated!=settings, 'Update control did not visibly respond'
+    tap(239,224,w,h,delay=1); _,_,update_panel=snap('10-update-panel')
+    assert update_panel!=settings, 'Update panel did not open'
+    tap(240,137,w,h,delay=8); _,_,updated=snap('11-update-check')
+    assert updated!=update_panel, 'Native update check did not visibly respond'
     focused(); print('Real signed APK installed and exercised; inspect recorded UI frames.',flush=True)
 
 if __name__=='__main__':
