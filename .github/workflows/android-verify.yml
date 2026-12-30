@@ -11,7 +11,7 @@ permissions:
   contents: write
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
       RELEASE_TAG: ${{ inputs.tag }}
@@ -47,7 +47,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager 'build-tools;36.1.0'
+          sdkmanager_path=$(command -v sdkmanager || find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)
+          test -x "$sdkmanager_path"
+          "$sdkmanager_path" 'build-tools;36.1.0'
           t="$ANDROID_HOME/build-tools/36.1.0"; apk="candidate/MailRoad-$RELEASE_TAG.apk"
           "$t/apksigner" verify --verbose --print-certs "$apk" | tee build/android-smoke/signing.txt
           grep -F "Signer #1 certificate SHA-256 digest: $EXPECTED_CERT" build/android-smoke/signing.txt
