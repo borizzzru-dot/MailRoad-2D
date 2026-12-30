@@ -1,5 +1,5 @@
 """Run only on a disposable CI emulator. Screenshots show real rendered UI."""
-import pathlib, re, struct, subprocess, sys, time
+import pathlib, re, struct, subprocess, sys, time, xml.etree.ElementTree as ET
 
 OUT = pathlib.Path('build/android-smoke')
 OUT.mkdir(parents=True, exist_ok=True)
@@ -39,14 +39,30 @@ def launch():
     comp=next((line.strip() for line in reversed(v.splitlines()) if line.startswith(PKG+'/')),None)
     assert comp, v
     shell('am','start','-W','-n',comp)
-    time.sleep(6)
+    time.sleep(12)
     focused()
 
 
 def main():
     assert shell('getprop','ro.kernel.qemu').strip()=='1','Only a disposable emulator is supported'
     adb('install','-r',sys.argv[1],timeout=120)
-    shell('pm','clear',PKG); adb('logcat','-c'); launch()
+    shell('pm','clear',PKG); adb('logcat','-c')
+    # Android's first-use immersive-mode education bubble sits over the canvas.
+    # This is only a disposable emulator preference, not a permission or security change.
+    shell('settings','put','secure','immersive_mode_confirmations','confirmed')
+    launch()
+    # If the OS still shows its educational popup, dismiss the visible Got it button.
+    try:
+        shell('uiautomator','dump','/sdcard/mailroad-ui.xml')
+        root=ET.fromstring(shell('cat','/sdcard/mailroad-ui.xml'))
+        for node in root.iter('node'):
+            if node.get('text','').lower()=='got it':
+                x1,y1,x2,y2=map(int,re.findall(r'\d+',node.get('bounds','')))
+                shell('input','tap',(x1+x2)//2,(y1+y2)//2)
+                time.sleep(2)
+                break
+    except (ET.ParseError, subprocess.SubprocessError, ValueError):
+        pass
     w,h,home=snap('01-main-menu')
     tap(336,64,w,h); _,_,routes=snap('02-route-selection'); assert routes!=home
     tap(130,130,w,h); _,_,dialog=snap('03-russian-dialogue'); assert dialog!=routes
