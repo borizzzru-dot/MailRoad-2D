@@ -59,4 +59,8 @@ func _run() -> void:
 	await wait_frames(8)
 	OS.delay_msec(450)
 	await wait_frames(10)
+	# Release the looping music decoder before test-scene shutdown.
+	root.get_node("MusicManager").stop_for_exit()
+	OS.delay_msec(450)
+	await process_frame
 	quit(1 if failed else 0)

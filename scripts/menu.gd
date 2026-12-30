@@ -1,18 +1,56 @@
 extends Node2D
 const U := preload("res://scripts/core/ui_style.gd")
+const SAKURA_PREVIEW := preload("res://scripts/sakura_visual.gd")
+## Tap points are authored in the neutral 256px sprite's atlas coordinates.
+## Only innocent, recognizable regions are interactive. Small margins make
+## these targets easier to touch on phones without swallowing menu buttons.
+const REACTIONS := {
+	"hat": {"line":"Ой, моя фуражка! Она должна сидеть ровно.","emotion":"worried"},
+	"face": {"line":"Что такое? Я немного смущаюсь.","emotion":"worried"},
+	"uniform": {"line":"Форма в порядке? Спасибо, я старалась!","emotion":"happy"},
+	"hands": {"line":"Мне неловко! Но я рада знакомству.","emotion":"happy"},
+	"bag": {"line":"Берегу письма. Они очень важные.","emotion":"happy"},
+	"shoes": {"line":"Удобные ботинки — мой секрет долгих маршрутов.","emotion":"happy"},
+	"hair": {"line":"Ой, мои волосы! Ветер их растрепал.","emotion":"worried"},
+}
+const REACTION_ZONES := [
+	["hat", Rect2(99,37,67,34)],
+	["hair", Rect2(82,66,36,50)],
+	["face", Rect2(118,69,43,31)],
+	["uniform", Rect2(104,99,51,40)],
+	["bag", Rect2(82,138,28,34)],
+	["hands", Rect2(108,141,21,32)],
+	["hands", Rect2(150,140,16,32)],
+	["shoes", Rect2(106,174,54,69)],
+]
+const REACTION_HINT := "Коснитесь Сакуры, чтобы поговорить."
+const REACTION_IDLE_TIME := 2.4
 signal screen_changed(screen: String)
 var current_screen := ""
 var _leaving := false
 var _setting_controls: Control
 var _map_page := 0
+var _reaction_remaining := 0.0
+var _reaction_id := ""
+var _reaction_caption: Label
+var _reaction_card: Panel
+var _reaction_marker: Label
+var _reaction_count := 0
+@onready var menu_voice: AudioStreamPlayer = $MenuSpeech
 @onready var chrome: Control = $Chrome
 @onready var avatar: Sprite2D = $SakuraPreview
 
 func _ready() -> void:
 	get_tree().paused = false
+	menu_voice.bus = &"Реплики"
+	menu_voice.add_to_group("music_duck_voice")
 	_show_home()
 
 func _clear(screen: String, show_avatar: bool = false) -> void:
+	_stop_reaction()
+	_reaction_caption = null
+	_reaction_card = null
+	_reaction_marker = null
 	for child in chrome.get_children():
 		chrome.remove_child(child)
 		child.queue_free()
@@ -26,6 +64,13 @@ func _show_home() -> void:
 	U.panel(chrome, Rect2(13, 13, 185, 55), Color(0.06, 0.14, 0.21, 0.90))
 	U.label(chrome, Rect2(23, 16, 165, 26), "ДОРОГА ПИСЕМ", 18, U.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	U.label(chrome, Rect2(18, 43, 175, 17), "История Сакуры", 11, U.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_reaction_card = U.panel(chrome, Rect2(13,73,185,43), Color(0.06,0.14,0.21,0.92))
+	_reaction_card.name = "SakuraSpeechCard"
+	U.label(_reaction_card, Rect2(5,2,175,11), "САКУРА", 9, U.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_reaction_caption = U.label(_reaction_card, Rect2(6,13,173,28), REACTION_HINT, 10, U.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	_reaction_caption.name = "SakuraCaption"
+	_reaction_marker = U.label(chrome, Rect2(139,135,18,19), "✦", 15, U.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_reaction_marker.visible = false
 	U.panel(chrome, Rect2(40, 240, 127, 22), Color(0.06, 0.14, 0.21, 0.90))
 	U.label(chrome, Rect2(44, 242, 119, 16), "%s · ур. %d" % [GameData.rank_name(),GameData.rank()], 9, U.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	U.panel(chrome, Rect2(204, 13, 264, 249))
@@ -38,6 +83,77 @@ func _show_home() -> void:
 	U.button(chrome, Rect2(218, 182, 236, 34), "Выход", _show_exit, false, 12).name = "ExitButton"
 	U.label(chrome, Rect2(224, 218, 224, 17), "Опыт: %d · Доставок: %d" % [GameData.xp,GameData.total_deliveries], 10, U.MUTED,HORIZONTAL_ALIGNMENT_CENTER)
 	U.label(chrome, Rect2(224, 236, 224, 16), "Версия %s" % ProjectSettings.get_setting("application/config/version"), 9, U.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+
+func _zone_at(point: Vector2) -> String:
+	# No camera is present in this scene. Inverse canvas transform accounts
+	# for root viewport stretching and the sprite's exact foot/pixel pivot.
+	var atlas_point: Vector2 = avatar.get_global_transform_with_canvas().affine_inverse() * point + SAKURA_PREVIEW.PIVOT
+	for item in REACTION_ZONES:
+		if item[1].has_point(atlas_point):
+			return item[0]
+	return ""
+
+func _stop_reaction() -> void:
+	if is_instance_valid(menu_voice):
+		menu_voice.stop()
+		menu_voice.stream = null
+	_reaction_id = ""
+	_reaction_remaining = 0.0
+	# Reset the panel before navigation or after the current line is done.
+	if is_instance_valid(_reaction_caption):
+		_reaction_caption.text = REACTION_HINT
+	if is_instance_valid(_reaction_card):
+		_reaction_card.add_theme_stylebox_override("panel", U.box(Color(0.06,0.14,0.21,0.92), Color("#527383"), 8, 1))
+	if is_instance_valid(_reaction_marker):
+		_reaction_marker.visible = false
+
+func _react_to_tap(zone: String, point: Vector2) -> void:
+	# A completed voice/caption is always allowed to finish. Fast repeated
+	# taps and synthesized mouse events cannot overlap or restart a line.
+	if current_screen != "home" or _leaving or _reaction_remaining > 0.0 or not REACTIONS.has(zone):
+		return
+	var reaction: Dictionary = REACTIONS[zone]
+	_reaction_id = zone
+	_reaction_count += 1
+	_reaction_remaining = REACTION_IDLE_TIME
+	var path := "res://assets/voices/menu_%s.ogg" % zone
+	var clip: AudioStream = null
+	if ResourceLoader.exists(path):
+		clip = load(path) as AudioStream
+	var voice_enabled := clip != null and GameData.voice_volume > 0.0
+	if clip != null:
+		_reaction_remaining = maxf(REACTION_IDLE_TIME,clip.get_length()+0.35)
+	if voice_enabled:
+		menu_voice.stream = clip
+		menu_voice.play()
+	# Keep the conversation legible if the voice is muted or unavailable.
+	_reaction_caption.text = reaction.line if GameData.subtitles or not voice_enabled else "Сакура говорит…"
+	_reaction_card.add_theme_stylebox_override("panel", U.box(Color(0.08,0.16,0.22,0.98), U.GOLD, 8, 1))
+	if not GameData.reduced_motion:
+		avatar.show_emotion(reaction.emotion, 1.1)
+		_reaction_marker.position.y = clampf(point.y-9.0,118.0,216.0)
+		_reaction_marker.visible = true
+
+func _process(delta: float) -> void:
+	if _reaction_remaining > 0.0:
+		_reaction_remaining = maxf(0.0, _reaction_remaining-delta)
+		if _reaction_remaining <= 0.0:
+			_stop_reaction()
+
+func _input(event: InputEvent) -> void:
+	if current_screen != "home" or _leaving:
+		return
+	var point := Vector2.ZERO
+	if event is InputEventScreenTouch and event.pressed:
+		point = event.position
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and event.device != InputEvent.DEVICE_ID_EMULATION:
+		point = event.position
+	else:
+		return
+	var zone := _zone_at(point)
+	if not zone.is_empty():
+		_react_to_tap(zone,point)
+		get_viewport().set_input_as_handled()
 
 func _header(title: String, subtitle: String, back: Callable) -> void:
 	U.panel(chrome, Rect2(12, 10, 456, 250))
@@ -58,7 +174,7 @@ func _show_routes() -> void:
 		var is_locked := i > GameData.unlocked
 		U.label(card, Rect2(7, 1, 200, 17), "%d. %s" % [i + 1,d.name], 12, U.GOLD)
 		U.label(card, Rect2(7, 18, 200, 14), "%s · %s" % [d.district,d.weather],9,U.MUTED)
-		U.label(card, Rect2(7,32,200,13), "%s  •  %d оч.  •  ~%d мин" % [_medal_text(GameData.medals[i])+(" +★" if GameData.quest_medals[i] else ""),GameData.records[i],ceili(float(d.length)/float(d.speed)/60.0)],9,U.TEXT)
+		U.label(card, Rect2(7,32,200,13), "%s  •  %d оч.  •  3 мин" % [_medal_text(GameData.medals[i])+(" +★" if GameData.quest_medals[i] else ""),GameData.records[i]],9,U.TEXT)
 		var b := U.button(card,Rect2(7,49,200,27),"Закрыто" if is_locked else ("Продолжить" if GameData.can_resume(i) else "В путь"),_start_route.bind(i),not is_locked,11)
 		b.disabled = is_locked
 		b.name = "Route%d" % (i+1)
@@ -110,8 +226,8 @@ func _show_help() -> void:
 	U.panel(chrome, Rect2(24, 70, 431, 175), Color("#284d5d"))
 	U.label(chrome, Rect2(36, 73, 407, 40), "Прыжок: коснитесь экрана или нажмите Пробел / ↑. Зажмите дольше для высокого прыжка.", 12)
 	U.label(chrome, Rect2(36, 116, 407, 37), "Собирайте конверты. У золотого почтового ящика письма отправятся адресату автоматически.", 12)
-	U.label(chrome, Rect2(36, 155, 407, 34), "Удерживайте «Пригнуться» или ↓ / S под навесом. Четыре доставки открывают следующий маршрут.", 12)
-	U.label(chrome, Rect2(36, 192, 407, 42), "В сюжете есть контрольные точки. В безлимите меняются районы, погода и скорость; каждая новая зона даёт +20.", 11, U.MUTED)
+	U.label(chrome, Rect2(36, 155, 407, 34), "Пригнитесь (↓ / S) под шлагбаумом или при пикировании ястреба. Четыре доставки открывают новый маршрут.", 12)
+	U.label(chrome, Rect2(36, 192, 407, 42), "Сюжет: 3 мин бега без пауз на диалоги. Сердца (4/3/2) не восполняются. В безлимите меняются районы, погода и скорость.", 11, U.MUTED)
 
 func _show_settings() -> void:
 	_clear("settings")
@@ -120,19 +236,21 @@ func _show_settings() -> void:
 	_setting_controls = Control.new()
 	_setting_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chrome.add_child(_setting_controls)
-	_setting_controls.position = Vector2(24, 62)
-	_setting_controls.size = Vector2(432, 188)
-	U.label(_setting_controls, Rect2(3, 1, 156, 30), "Сложность", 12)
+	_setting_controls.position = Vector2(24, 58)
+	_setting_controls.size = Vector2(432, 180)
+	U.label(_setting_controls, Rect2(3, 1, 156, 24), "Сложность", 12)
 	for i in 3:
-		U.button(_setting_controls, Rect2(161 + i * 89, 2, 85, 27), ["Лёгкая", "Обычная", "Сложная"][i], _set_difficulty.bind(i), i == GameData.difficulty, 10)
-	_slider(_setting_controls, "Звук игры", 36, GameData.effects_volume, _set_effects)
-	_slider(_setting_controls, "Реплики", 68, GameData.voice_volume, _set_voice)
-	U.button(_setting_controls, Rect2(3, 101, 209, 30), "Меньше движения: %s" % ("да" if GameData.reduced_motion else "нет"), _toggle_motion, GameData.reduced_motion, 10)
-	U.button(_setting_controls, Rect2(219, 101, 209, 30), "Субтитры: %s" % ("да" if GameData.subtitles else "нет"), _toggle_subtitles, GameData.subtitles, 10)
+		U.button(_setting_controls, Rect2(161 + i * 89, 1, 85, 24), ["Лёгкая", "Обычная", "Сложная"][i], _set_difficulty.bind(i), i == GameData.difficulty, 10)
+	_slider(_setting_controls, "Звук игры", 27, GameData.effects_volume, _set_effects)
+	_slider(_setting_controls, "Реплики", 53, GameData.voice_volume, _set_voice)
+	_slider(_setting_controls, "Музыка", 79, MusicManager.volume, MusicManager.set_volume).name = "MusicVolume"
+	U.button(_setting_controls, Rect2(3, 107, 209, 27), "Меньше движения: %s" % ("да" if GameData.reduced_motion else "нет"), _toggle_motion, GameData.reduced_motion, 10)
+	U.button(_setting_controls, Rect2(219, 107, 209, 27), "Субтитры: %s" % ("да" if GameData.subtitles else "нет"), _toggle_subtitles, GameData.subtitles, 10)
 	U.button(_setting_controls, Rect2(3, 145, 425, 35), "Обновить игру", _show_update, true, 13).name = "UpdateButton"
+	U.label(chrome, Rect2(24,241,432,15), "Разработчики: Al29BUYO, Gezzavi", 10, U.MUTED, HORIZONTAL_ALIGNMENT_CENTER).name = "DeveloperCredits"
 
-func _slider(parent: Node, title: String, y: int, value: float, changed: Callable) -> void:
-	U.label(parent, Rect2(3, y, 155, 29), title, 12)
+func _slider(parent: Node, title: String, y: int, value: float, changed: Callable) -> HSlider:
+	U.label(parent, Rect2(3, y, 155, 23), title, 12)
 	var s := HSlider.new()
 	s.min_value = 0
 	s.max_value = 1
@@ -141,8 +259,9 @@ func _slider(parent: Node, title: String, y: int, value: float, changed: Callabl
 	s.focus_mode = Control.FOCUS_NONE
 	parent.add_child(s)
 	s.position = Vector2(163, y + 1)
-	s.size = Vector2(262, 28)
+	s.size = Vector2(262, 22)
 	s.value_changed.connect(changed)
+	return s
 
 func _set_difficulty(index: int) -> void:
 	GameData.difficulty = index
@@ -239,12 +358,17 @@ func _start_endless() -> void:
 func _start_game() -> void:
 	if _leaving: return
 	_leaving = true
+	_stop_reaction()
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 func _exit_game() -> void:
 	if not _leaving:
 		_leaving = true
+		_stop_reaction()
 		GameData.save_progress()
+		MusicManager.stop_for_exit()
+		# Give the real audio mixer time to release the Ogg decoder.
+		await get_tree().create_timer(0.35).timeout
 		get_tree().quit()
 
 func _go_back() -> void:
@@ -255,8 +379,12 @@ func _go_back() -> void:
 		_: _show_home()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
+	if not is_node_ready():
+		return
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		_go_back()
+	elif what == NOTIFICATION_APPLICATION_PAUSED:
+		_stop_reaction()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:

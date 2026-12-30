@@ -66,4 +66,8 @@ func _run() -> void:
 	level.weather.configure(6,false)
 	check(level.weather.weather_name=="Дождь","port rain mood")
 	print("CITY VISUAL CHECKS COMPLETE FAILURES: ",failures)
+	# Release the looping music decoder before test-scene shutdown.
+	root.get_node("MusicManager").stop_for_exit()
+	OS.delay_msec(450)
+	await process_frame
 	quit(1 if failures else 0)

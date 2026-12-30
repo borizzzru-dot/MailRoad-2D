@@ -95,4 +95,8 @@ func _run() -> void:
 	sprite.advance_ground(0.016667,180)
 	check(sprite.animation == "run", "landing resumes gait without stale emotion")
 	print("Sakura renderer: ",checks," checks, failures=",failed)
+	# Release the looping music decoder before test-scene shutdown.
+	root.get_node("MusicManager").stop_for_exit()
+	OS.delay_msec(450)
+	await process_frame
 	quit(1 if failed else 0)

@@ -43,6 +43,35 @@ def launch():
     focused()
 
 
+def current_install_time():
+    info=shell('dumpsys','package',PKG)
+    match=re.search(r'firstInstallTime=(.+)',info)
+    assert match,'Missing install time'
+    return match.group(1).strip(),info
+
+
+def upgrade_from_v15(w,h,previous,new):
+    # Only use a dedicated emulator; this test must never uninstall a user's app.
+    assert shell('getprop','ro.kernel.qemu').strip()=='1'
+    adb('uninstall',PKG,timeout=120)
+    adb('install',previous,timeout=120)
+    launch()
+    first,info=current_install_time(); assert 'versionCode=15' in info
+    snap('12-baseline-v15')
+    tap(396,159,w,h)
+    tap(405,76,w,h)
+    tap(130,178,w,h)
+    snap('13-baseline-v15-settings')
+    # Real package manager upgrade over the old app with its untouched data.
+    adb('install','-r',new,timeout=120)
+    second,info=current_install_time()
+    assert 'versionCode=16' in info and second==first, 'Version upgrade did not preserve original install'
+    launch(); snap('14-upgrade-v16-home')
+    tap(396,159,w,h); snap('15-upgrade-v16-settings')
+    focused()
+    print('Real package upgrade v15 to v16, firstInstallTime preserved; inspect settings snapshots.',flush=True)
+
+
 def main():
     assert shell('getprop','ro.kernel.qemu').strip()=='1','Only a disposable emulator is supported'
     adb('install','-r',sys.argv[1],timeout=120)
@@ -64,6 +93,9 @@ def main():
     except (ET.ParseError, subprocess.SubprocessError, ValueError):
         pass
     w,h,home=snap('01-main-menu')
+    tap(106,128,w,h,delay=.15); _,_,reaction=snap('01b-sakura-hat'); assert reaction!=home
+    time.sleep(4.5)
+    tap(110,147,w,h,delay=.15); snap('01c-sakura-face')
     tap(336,64,w,h); _,_,routes=snap('02-route-selection'); assert routes!=home
     tap(413,28,w,h); _,_,city=snap('02a-city-scheme'); assert city!=routes
     tap(57,35,w,h); _,_,routes_again=snap('02a-city-return'); assert routes_again!=city
@@ -74,7 +106,7 @@ def main():
     tap(250,150,w,h,delay=.1); snap('05-jump')
     time.sleep(.8)
     # Actual Android input holds the lower-left crouch control; capture while held.
-    scale=min(w/480,h/270); cx=round((w-480*scale)/2+69*scale); cy=round((h-270*scale)/2+252*scale)
+    scale=min(w/480,h/270); cx=round((w-480*scale)/2+28*scale); cy=round((h-270*scale)/2+252*scale)
     hold=subprocess.Popen(['adb','-e','shell','input','swipe',str(cx),str(cy),str(cx),str(cy),'1600'], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     time.sleep(.45); snap('05b-crouch-held'); hold.communicate(timeout=7); assert hold.returncode==0
     time.sleep(.35); snap('05c-crouch-release')
@@ -82,6 +114,8 @@ def main():
     tap(240,154,w,h); snap('07-resume')
     launch(); snap('08-relaunch')
     tap(396,159,w,h); _,_,settings=snap('09-settings'); assert settings!=home
+    tap(190,148,w,h); snap('09a-music-muted')
+    tap(260,148,w,h); snap('09aa-music-adjusted')
     tap(407,28,w,h); _,_,notices=snap('09b-voice-notices'); assert notices!=settings
     tap(57,35,w,h); _,_,settings_return=snap('09c-settings-return'); assert settings_return!=notices
     tap(239,224,w,h,delay=1); _,_,update_panel=snap('10-update-panel')
@@ -89,6 +123,7 @@ def main():
     tap(240,137,w,h,delay=8); _,_,updated=snap('11-update-check')
     assert updated!=update_panel, 'Native update check did not visibly respond'
     focused(); print('Real signed APK installed and exercised; inspect recorded UI frames.',flush=True)
+    if len(sys.argv)>2: upgrade_from_v15(w,h,sys.argv[2],sys.argv[1])
 
 if __name__=='__main__':
     try:

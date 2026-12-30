@@ -18,9 +18,9 @@ func _run() -> void:
 	var total_duration := 0.0
 	for i in gd.LEVELS.size():
 		var level: Dictionary = gd.LEVELS[i]
-		var duration: float = float(level.length) / float(level.speed)
+		var duration: float = gd.CAMPAIGN_SECONDS
 		total_duration += duration
-		check(duration >= 90.0, "route %d takes at least 90 seconds before dialogue" % (i+1))
+		check(duration == 180.0 and float(level.speed)==180.0 and is_equal_approx(float(level.length),gd.campaign_length(1)), "route %d: exact initial speed and 180-second active distance" % (i+1))
 		check(not names.has(level.district), "district name unique")
 		names[level.district] = true
 		var a: Dictionary = layout.campaign(i, float(level.length), 1015)
@@ -34,7 +34,7 @@ func _run() -> void:
 			if entry.kind == "mail": mail_a.append(entry.x)
 		for entry in b.entries:
 			if entry.kind == "mail": mail_b.append(entry.x)
-		check(mail_a != mail_b, "letters change across seeds")
+		check(mail_a != mail_b and mail_a.size()==16 and mail_b.size()==16, "exact 16 letters and varied positions across seeds")
 		var last := 80.0
 		for goal in a.goals:
 			var count := 0
@@ -60,4 +60,8 @@ func _run() -> void:
 			var texture := load(path) as Texture2D if ResourceLoader.exists(path) else null
 			check(texture != null and texture.get_width() > 0 and texture.get_height() > 0, "endless-only district texture: " + path)
 	print("ASSET/ROUTE CHECKS ", passes, " theoretical campaign duration ",snappedf(total_duration/60.0,0.1)," min")
+	# Release the looping music decoder before test-scene shutdown.
+	root.get_node("MusicManager").stop_for_exit()
+	OS.delay_msec(450)
+	await process_frame
 	quit(1 if failed else 0)

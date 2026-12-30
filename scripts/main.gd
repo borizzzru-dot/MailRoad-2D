@@ -16,7 +16,7 @@ const ENDLESS_SPEED_MAX := 320.0
 
 var score := 0
 var best := 0
-var speed := 160.0
+var speed := 180.0
 var hearts := 3
 var bag := 0
 var stamps := 0
@@ -31,11 +31,14 @@ var finished := false
 var status := "running"
 var _chapter := 0
 var _endless := false
-var _route_length := 22600.0
+var _route_length := 43200.0
+var _campaign_elapsed := 0.0
 var _entry_index := 0
 var _pickup_sound_time := 0.0
 var _crouch_button: Button
-var _touch_duck_id := -1
+var _touch_actions: Dictionary = {}
+var _mouse_action := ""
+const CROUCH_HIT_RECT := Rect2(3,226,50,44)
 var _entries: Array[Dictionary] = []
 var _goals: Array[float] = []
 var _goal_marks: Array[Node2D] = []
@@ -49,8 +52,6 @@ var _endless_next_weather_time := ENDLESS_WEATHER_SECONDS
 var _endless_batch_index := 0
 var _endless_next_mail_batch := 0
 var _obs_deck: Array[int] = []
-var _transition_age := -1.0
-var _transition_overlay: ColorRect
 var _endless_zone_banner: Label
 var _endless_zone_time := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -83,9 +84,8 @@ var _dialogue_done: Callable
 func _ready() -> void:
 	_chapter = GameData.route
 	_endless = GameData.mode == "endless"
-	var level: Dictionary = GameData.LEVELS[_chapter]
-	_route_length = float(level.length)
-	speed = (175.0 if _endless else float(level.speed)) * GameData.speed_multiplier()
+	_route_length = GameData.campaign_length()
+	speed = 175.0*GameData.speed_multiplier() if _endless else GameData.CAMPAIGN_START_SPEED
 	hearts = GameData.max_health()
 	best = GameData.endless_best if _endless else GameData.records[_chapter]
 	player.position = Vector2(START_X, 222)
@@ -96,19 +96,14 @@ func _ready() -> void:
 	player.get_node("JumpSfx").bus = "Эффекты"
 	voice.bus = "Реплики"
 	var scenery := "res://scripts/chapter_environment.gd"
-	if ResourceLoader.exists(scenery):
+	if not _endless and ResourceLoader.exists(scenery):
 		var environment: GDScript = load(scenery)
-		environment.apply_to(self, 1 if _endless else _chapter + 1, GameData.reduced_motion)
+		environment.apply_to(self,_chapter+1,GameData.reduced_motion)
 	weather.configure(-1 if _endless else _chapter, GameData.reduced_motion)
 	_build_hud()
 	if _endless:
-		_transition_overlay = ColorRect.new()
-		_transition_overlay.color = Color(0.17,0.25,0.31,0.0)
-		_transition_overlay.size = Vector2(480,270)
-		_transition_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		$WeatherCanvas.add_child(_transition_overlay)
 		_apply_endless_region()
-		_endless_zone_banner = U.label(_hud,Rect2(102,91,276,33),"",15,U.GOLD,HORIZONTAL_ALIGNMENT_CENTER)
+		_endless_zone_banner = U.label(_hud,Rect2(102,78,276,33),"",15,U.GOLD,HORIZONTAL_ALIGNMENT_CENTER)
 		_endless_zone_banner.add_theme_color_override("font_outline_color",Color("#182934"))
 		_endless_zone_banner.add_theme_constant_override("outline_size",4)
 		_endless_zone_banner.visible=false
@@ -138,6 +133,15 @@ func _ready() -> void:
 	if not _endless and _chapter == 0:
 		_feedback("Прыжок — косновение · под навесом пригнитесь", 5)
 
+func _physics_process(delta: float) -> void:
+	# Exactly 180 seconds of active gameplay across difficulty choices.
+	# Midpoint integration matches the analytically placed time gates.
+	if status!="running" or _leaving or _endless or get_tree().paused: return
+	var next_t:=minf(GameData.CAMPAIGN_SECONDS,_campaign_elapsed+delta)
+	speed=GameData.campaign_speed_at((_campaign_elapsed+next_t)*0.5)
+	player.speed=speed
+	_campaign_elapsed=next_t
+
 func _process(delta: float) -> void:
 	if status != "running" or _leaving:
 		return
@@ -146,7 +150,7 @@ func _process(delta: float) -> void:
 	player.speed = speed
 	_pickup_sound_time = maxf(0.0,_pickup_sound_time-delta)
 	if is_instance_valid(_crouch_button):
-		_crouch_button.text = "↓ Пригнулась" if player.crouching else "↓ Пригнуться"
+		_crouch_button.set_pressed_no_signal(player.crouching)
 	if _invulnerability > 0.0:
 		_invulnerability = maxf(0.0, _invulnerability - delta)
 		player.visual.modulate.a = 0.6 if GameData.reduced_motion else (0.42 if int(_invulnerability * 10.0) % 2 == 0 else 1.0)
@@ -154,14 +158,14 @@ func _process(delta: float) -> void:
 		player.visual.modulate.a = 1.0
 
 	for obs in get_tree().get_nodes_in_group("obstacles"):
-		if obs.kind == Layout.OVERHEAD and player.crouching and absf(obs.position.x-player.position.x) <= 28:
+		if Layout.is_duck_kind(obs.kind) and player.crouching and absf(obs.position.x-player.position.x) <= 28:
 			obs.ducked = true
 		if not obs.scored and obs.position.x < player.position.x - 42.0:
 			obs.scored = true
 			score += 1
-			if obs.kind == Layout.OVERHEAD and obs.ducked and not obs.hit_player:
+			if Layout.is_duck_kind(obs.kind) and obs.ducked and not obs.hit_player:
 				safe_ducks += 1
-				_feedback("Отлично! Навес пройден безопасно",1.5)
+				_feedback("Отлично! Увернулись от ястреба" if obs.kind==Layout.HAWK else "Отлично! Навес пройден безопасно",1.5)
 
 		if obs.position.x < player.position.x - 300:
 			obs.queue_free()
@@ -175,9 +179,13 @@ func _process(delta: float) -> void:
 	else:
 		_extend_campaign(player.position.x+1050.0)
 		_check_gate()
-	if _feedback_time <= 0 and not player.crouching:
+	if not player.crouching:
 		for obs in get_tree().get_nodes_in_group("obstacles"):
-			if obs.kind == Layout.OVERHEAD and obs.position.x-player.position.x > 35 and obs.position.x-player.position.x < 210:
+			var dx: float=obs.position.x-player.position.x
+			if obs.kind==Layout.HAWK and dx>25.0 and dx<=395.0:
+				_feedback("Ястреб пикирует! Удерживайте «Пригнуться»",0.4)
+				break
+			if _feedback_time<=0 and obs.kind==Layout.OVERHEAD and dx>35.0 and dx<235.0:
 				_feedback("Навес впереди! Удерживайте «Пригнуться»",1.4)
 				break
 	if _feedback_time > 0:
@@ -189,22 +197,28 @@ func _build_hud() -> void:
 	_hud = Control.new()
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chrome.add_child(_hud)
-	U.panel(_hud, Rect2(5, 4, 470, 48), Color(0.06, 0.13, 0.19, 0.94))
-	_route_label = U.label(_hud, Rect2(11, 5, 188, 18), "", 12, U.GOLD)
-	_score_label = U.label(_hud, Rect2(11, 23, 117, 18), "", 11)
-	_bag_label = U.label(_hud, Rect2(130, 23, 91, 18), "", 11)
-	_stamp_label = U.label(_hud, Rect2(222, 23, 65, 18), "", 11)
-	_hearts_label = U.label(_hud, Rect2(200, 5, 99, 18), "", 12, Color("#ffd4d6"), HORIZONTAL_ALIGNMENT_CENTER)
-	_crouch_button = U.button(_hud,Rect2(8,244,121,25),"↓ Пригнуться",func(): pass,false,11)
-	_crouch_button.name = "CrouchButton"
-	_crouch_button.button_down.connect(func(): player.set_crouch(true,"button"))
-	_crouch_button.button_up.connect(func(): player.set_crouch(false,"button"))
+	U.panel(_hud, Rect2(5, 3, 470, 36), Color(0.06, 0.13, 0.19, 0.94))
+	_route_label = U.label(_hud, Rect2(11, 3, 188, 15), "", 11, U.GOLD)
+	_score_label = U.label(_hud, Rect2(11,18,112,14),"",10)
+	_bag_label = U.label(_hud, Rect2(125,18,95,14),"",10)
+	_stamp_label = U.label(_hud, Rect2(222,18,65,14),"",10)
+	_hearts_label = U.label(_hud, Rect2(200,3,99,15),"",11, Color("#ffd4d6"), HORIZONTAL_ALIGNMENT_CENTER)
+	_crouch_button=U.button(_hud,Rect2(12,236,32,32),"↓",func(): pass,false,17)
+	_crouch_button.name="CrouchButton"
+	_crouch_button.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	_crouch_button.toggle_mode=true
+	_crouch_button.tooltip_text="Удерживайте для пригибания"
+	for state in ["normal","hover","focus","disabled"]:
+		_crouch_button.add_theme_stylebox_override(state,U.box(Color("#234658"),Color("#a5beba"),16,1))
+	_crouch_button.add_theme_stylebox_override("pressed",U.box(U.GOLD,Color("#fff4df"),16,1))
+	_crouch_button.add_theme_color_override("font_pressed_color",U.DARK)
+	U.label(_hud,Rect2(49,248,76,18),"Пригнуться",9,U.TEXT).add_theme_color_override("font_shadow_color",U.DARK)
 	var weather_label: Label = $UI/WeatherLabel
 	weather_label.reparent(_hud)
-	weather_label.position = Vector2(301, 4)
-	weather_label.size = Vector2(110, 17)
-	_next_label = U.label(_hud, Rect2(289, 24, 123, 15), "", 10, U.MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
-	_pause_button = U.button(_hud, Rect2(417, 6, 55, 35), "Пауза", _pause_run, false, 11)
+	weather_label.position = Vector2(301,3)
+	weather_label.size = Vector2(110,15)
+	_next_label = U.label(_hud, Rect2(289,18,123,14),"",9, U.MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	_pause_button = U.button(_hud, Rect2(417,5,55,28),"Пауза",_pause_run,false,10)
 	_pause_button.name = "PauseButton"
 	_progress_bar = ProgressBar.new()
 	_progress_bar.min_value = 0
@@ -214,10 +228,10 @@ func _build_hud() -> void:
 	_progress_bar.add_theme_stylebox_override("background", U.box(Color("#345063"), Color("#577282"), 2, 0))
 	_progress_bar.add_theme_stylebox_override("fill", U.box(U.GOLD, U.GOLD, 2, 0))
 	_hud.add_child(_progress_bar)
-	_progress_bar.position = Vector2(10, 45)
+	_progress_bar.position = Vector2(10,34)
 	_progress_bar.size = Vector2(460, 3)
 	_progress_bar.visible = not _endless
-	_feedback_label = U.label(_hud, Rect2(58, 59, 364, 31), "", 11, U.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_feedback_label = U.label(_hud, Rect2(58,43,364,31), "", 11, U.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_feedback_label.add_theme_color_override("font_outline_color", Color("#152c3b"))
 	_feedback_label.add_theme_constant_override("outline_size", 4)
 	_feedback_label.visible = false
@@ -240,9 +254,9 @@ func _update_hud() -> void:
 		_next_label.text = "Темп ×%.1f" % (speed/(175.0*GameData.speed_multiplier()))
 		_quest_label.text = "Зона %d · Рекорд: %d" % [_endless_region+1,maxi(score,best)]
 	else:
-		var distance := int(maxf(0.0, _goals[delivered] - player.position.x) / 8.0) if delivered < SEGMENTS else 0
-		_next_label.text = "Адрес %d/%d · %d м" % [mini(SEGMENTS, delivered + 1), SEGMENTS, distance]
-		_progress_bar.value = clampf((player.position.x - START_X) / _route_length * 100.0, 0, 100)
+		var remaining:=ceili(maxf(0.0,GameData.CAMPAIGN_SECONDS-_campaign_elapsed))
+		_next_label.text="Адрес %d/%d · %d:%02d"%[mini(SEGMENTS,delivered+1),SEGMENTS,floori(remaining/60.0),remaining%60]
+		_progress_bar.value=clampf(_campaign_elapsed/GameData.CAMPAIGN_SECONDS*100.0,0.0,100.0)
 		_quest_label.text = _quest_status()
 
 func _feedback(message: String, seconds: float = 2.0) -> void:
@@ -254,8 +268,9 @@ func _spawn_entry(entry: Dictionary) -> void:
 	if entry.kind == "hazard":
 		var obs = OBSTACLE.instantiate()
 		obs.kind = int(entry.obstacle)
-		var y: float = [222.0, 230.0, 226.0, 227.0, 235.0, 228.0, 200.0][obs.kind]
+		var y: float = [222.0, 230.0, 226.0, 227.0, 235.0, 228.0, 200.0, 200.0][obs.kind]
 		obs.position = Vector2(float(entry.x), y)
+		obs.target_player=player
 		objects.add_child(obs)
 		obs.body_entered.connect(_on_obstacle_hit.bind(obs))
 	else:
@@ -292,7 +307,7 @@ func _extend_campaign(until_x: float) -> void:
 func _extend_endless(until_x: float) -> void:
 	while _next_batch < until_x:
 		if _obs_deck.is_empty():
-			_obs_deck.assign([0,1,2,3,4,5,6])
+			_obs_deck.assign([0,1,2,3,4,5,6,7])
 			# Fisher-Yates uses the run RNG, not global random state.
 			for i in range(_obs_deck.size()-1,0,-1):
 				var j := _rng.randi_range(0,i)
@@ -319,26 +334,10 @@ func _update_endless(delta: float) -> void:
 	speed = minf(ENDLESS_SPEED_MAX,175.0+_endless_time*1.05)*GameData.speed_multiplier()
 	if _endless_time >= _endless_next_region_time:
 		_endless_next_region_time += ENDLESS_REGION_SECONDS
-		_transition_age = 0.0
-		if GameData.reduced_motion:
-			_endless_region += 1
-			_on_enter_endless_region()
-			_apply_endless_region()
-			_announce_endless_region()
-			_transition_age = -1.0
-	if _transition_age >= 0.0:
-		var prior := _transition_age
-		_transition_age += delta
-		if prior < 0.42 and _transition_age >= 0.42:
-			_endless_region += 1
-			_on_enter_endless_region()
-			_apply_endless_region()
-			_announce_endless_region()
-		var fade := smoothstep(0.0,0.42,_transition_age) if _transition_age < 0.42 else 1.0-smoothstep(0.42,0.9,_transition_age)
-		_transition_overlay.color.a = 0.82*fade
-		if _transition_age >= 0.9:
-			_transition_overlay.color.a = 0.0
-			_transition_age = -1.0
+		_endless_region += 1
+		_on_enter_endless_region()
+		_apply_endless_region(true)
+		_announce_endless_region()
 	if _endless_time >= _endless_next_weather_time:
 		_endless_next_weather_time += ENDLESS_WEATHER_SECONDS
 		_endless_weather_step += 1
@@ -350,15 +349,17 @@ func _update_endless(delta: float) -> void:
 func _on_enter_endless_region() -> void:
 	score += 20
 	GameData.save_record(score)
-	if _endless_region%3==0:
-		hearts = mini(GameData.max_health(),hearts+1)
 
-func _apply_endless_region() -> void:
+
+func _apply_endless_region(blend: bool = false) -> void:
 	var district: int = ENDLESS_REGIONS[_endless_region % ENDLESS_REGIONS.size()]
 	var scenery := "res://scripts/chapter_environment.gd"
 	if ResourceLoader.exists(scenery):
 		var environment: GDScript = load(scenery)
-		environment.apply_to(self,district,GameData.reduced_motion)
+		if blend:
+			environment.transition_to(self,district,GameData.reduced_motion,2.8)
+		else:
+			environment.apply_to(self,district,GameData.reduced_motion)
 	_apply_endless_weather()
 
 func _apply_endless_weather() -> void:
@@ -406,6 +407,17 @@ func _on_obstacle_hit(body: Node2D, obstacle: Node2D = null) -> void:
 		return
 	hearts -= 1
 	hit_count += 1
+	# A delivery/checkpoint never gives back hearts. Persist remaining
+	# route health even if the player leaves the app after taking damage.
+	if not _endless and not _checkpoint.is_empty():
+		_checkpoint.hearts=maxi(0,hearts)
+		_checkpoint.hits=hit_count
+		if delivered>0:
+			if hearts<=0:
+				if GameData.can_resume(_chapter):
+					GameData.route_checkpoint.clear()
+					GameData.save_progress()
+			else: GameData.store_checkpoint(_checkpoint)
 	_invulnerability = 1.75
 	$HitSfx.play()
 	if player.visual.has_method("show_emotion"): player.visual.show_emotion("hurt")
@@ -416,7 +428,9 @@ func _on_obstacle_hit(body: Node2D, obstacle: Node2D = null) -> void:
 	_update_hud()
 
 func _check_gate() -> void:
-	if delivered >= SEGMENTS or player.position.x < _goals[delivered]:
+	if delivered >= SEGMENTS: return
+	var gate_time:=float(delivered+1)*GameData.CAMPAIGN_GATE_SECONDS
+	if _campaign_elapsed+0.0001<gate_time or player.position.x<_goals[delivered]-12.0:
 		return
 	if bag < REQUIRED:
 		_fail(true)
@@ -425,7 +439,6 @@ func _check_gate() -> void:
 	delivered += 1
 	score += 25
 	_goal_marks[delivered - 1].set_completed(true)
-	hearts = mini(GameData.max_health(), hearts + 1)
 	$CoinSfx.volume_db = -2.0
 	$CoinSfx.play()
 	if player.visual.has_method("show_emotion"): player.visual.show_emotion("celebrate")
@@ -434,12 +447,12 @@ func _check_gate() -> void:
 	if delivered == SEGMENTS:
 		_complete()
 		return
-	_make_checkpoint(_goals[delivered - 1] + 40.0)
+	_make_checkpoint(_goals[delivered - 1])
 	GameData.store_checkpoint(_checkpoint)
 	var conversations := [
-		[[4],[5,6],[]],
+		[[4],[5],[6]],
 		[[4,5],[1,2],[6]],
-		[[4,5,6],[1,2],[]],
+		[[4,5],[6],[1,2]],
 		[[4],[5],[1,6]],
 		[[1,2],[4,5],[6]],
 		[[4,5],[1,2],[6]],
@@ -451,10 +464,10 @@ func _check_gate() -> void:
 	if not indices.is_empty(): _show_dialogue(indices,_resume_run)
 
 func _make_checkpoint(x: float) -> void:
-	_checkpoint = {"x":x, "score":score, "bag":bag, "stamps":stamps, "delivered":delivered, "hearts":hearts, "hits":hit_count,"letters":mail_collected,"ducks":safe_ducks}
+	_checkpoint = {"x":x, "elapsed":float(delivered)*GameData.CAMPAIGN_GATE_SECONDS, "score":score, "bag":bag, "stamps":stamps, "delivered":delivered, "hearts":hearts, "hits":hit_count,"letters":mail_collected,"ducks":safe_ducks}
 
 func _restore_checkpoint() -> void:
-	if _endless:
+	if _endless or hearts<=0:
 		_restart()
 		return
 	_close_modal()
@@ -462,10 +475,16 @@ func _restore_checkpoint() -> void:
 	bag = int(_checkpoint.bag)
 	stamps = int(_checkpoint.stamps)
 	delivered = int(_checkpoint.delivered)
-	hit_count = int(_checkpoint.hits)
+	hit_count = maxi(hit_count,int(_checkpoint.hits))
 	mail_collected = int(_checkpoint.get("letters",delivered*REQUIRED))
 	safe_ducks = int(_checkpoint.get("ducks",0))
-	hearts = mini(GameData.max_health(), maxi(2, int(_checkpoint.hearts)))
+	hearts = mini(hearts,mini(GameData.max_health(),int(_checkpoint.hearts)))
+	if hearts<=0:
+		_restart()
+		return
+	_campaign_elapsed=float(_checkpoint.get("elapsed",delivered*GameData.CAMPAIGN_GATE_SECONDS))
+	speed=GameData.campaign_speed_at(_campaign_elapsed)
+	player.speed=speed
 	player.dead = false
 	player.position = Vector2(float(_checkpoint.x), 222)
 	player.velocity = Vector2.ZERO
@@ -481,7 +500,8 @@ func _open_modal(kind: String) -> Control:
 	_close_modal()
 	status = kind
 	player.reset_input()
-	_touch_duck_id = -1
+	_touch_actions.clear()
+	_mouse_action=""
 	get_tree().paused = true
 	_modal = Control.new()
 	_modal.name = "Overlay"
@@ -630,11 +650,12 @@ func _fail(missing_letters: bool) -> void:
 		GameData.save_record(score)
 	var m := _open_modal("failed")
 	U.panel(m, Rect2(56, 72, 368, 156))
-	var title := "Не хватило писем" if missing_letters else "Маршрут завершён"
+	var title := "Не хватило писем" if missing_letters else "Сердца закончились"
 	U.label(m, Rect2(67, 80, 346, 25), title, 17, U.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	var description := "Нужно %d письма, собрано: %d.\nПопробуйте этот участок снова." % [REQUIRED, bag] if missing_letters else "Очки: %d  ·  Марки: %d\n%s" % [score, stamps, "Рекорд: %d · Зон: %d" % [GameData.endless_best,_endless_region+1] if _endless else "Продолжите с контрольной точки."]
+	var description := "Нужно %d письма, собрано: %d.\nПопробуйте этот участок снова." % [REQUIRED, bag] if missing_letters else "Очки: %d  ·  Марки: %d\n%s" % [score, stamps, "Рекорд: %d · Зон: %d" % [GameData.endless_best,_endless_region+1] if _endless else "Начните карту заново."]
 	U.label(m, Rect2(72, 109, 336, 45), description, 12, U.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
-	U.button(m, Rect2(72, 158, 336, 31), "Повторить" if _endless or delivered == 0 else "С контрольной точки", _restore_checkpoint, true, 12)
+	var can_retry := missing_letters and not _endless and hearts>0
+	U.button(m, Rect2(72,158,336,31),"С контрольной точки" if can_retry and delivered>0 else ("Повторить участок" if can_retry else "Начать заново"),_restore_checkpoint if can_retry else _restart,true,12)
 	U.button(m, Rect2(72, 194, 163, 27), "Заново", _restart, false, 11)
 	U.button(m, Rect2(242, 194, 166, 27), "Главное меню", _return_to_menu, false, 11)
 
@@ -664,22 +685,62 @@ func _change(path: String) -> void:
 	get_tree().change_scene_to_file(path)
 
 func blocks_jump_at(point: Vector2) -> bool:
-	return status != "running" or (is_instance_valid(_pause_button) and _pause_button.get_global_rect().has_point(point)) or (is_instance_valid(_crouch_button) and _crouch_button.get_global_rect().has_point(point))
+	return status!="running" or _pause_hit(point) or CROUCH_HIT_RECT.has_point(point)
+
+func _pause_hit(point: Vector2) -> bool:
+	return is_instance_valid(_pause_button) and Rect2(408,0,72,43).has_point(point)
+
+func _release_touch(index: int) -> void:
+	var action: String=_touch_actions.get(index,"")
+	_touch_actions.erase(index)
+	var source:="touch_%d"%index
+	if action=="duck": player.set_crouch(false,source)
+	elif action=="jump": player.release_jump(source)
 
 func _input(event: InputEvent) -> void:
-	# ScreenTouch is handled directly to support the held button even with
-	# multi-touch / Android's synthetic mouse events.
-	if not is_instance_valid(_crouch_button) or status != "running": return
+	# One authoritative path BEFORE GUI: direct touch IDs don't depend on
+	# emulated mouse or a Control consuming the release event. Modal
+	# buttons retain ordinary GUI processing; gameplay pause is handled here.
+	if not is_node_ready() or status!="running" or _leaving: return
 	if event is InputEventScreenTouch:
-		if event.pressed and _touch_duck_id == -1 and _crouch_button.get_global_rect().has_point(event.position):
-			_touch_duck_id = event.index
-			player.set_crouch(true,"touch")
+		if event.canceled or not event.pressed:
+			if _touch_actions.has(event.index):
+				var action: String=_touch_actions[event.index]
+				_release_touch(event.index)
+				get_viewport().set_input_as_handled()
+				if action=="pause" and not event.canceled and _pause_hit(event.position): _pause_run()
+			return
+		if _touch_actions.has(event.index): _release_touch(event.index)
+		var source:="touch_%d"%event.index
+		if _pause_hit(event.position):
+			_touch_actions[event.index]="pause"
+		elif CROUCH_HIT_RECT.has_point(event.position):
+			_touch_actions[event.index]="duck"
+			player.set_crouch(true,source)
+		else:
+			_touch_actions[event.index]="jump"
+			player.press_jump(source)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		if event.device==InputEvent.DEVICE_ID_EMULATION:
 			get_viewport().set_input_as_handled()
-		elif not event.pressed and event.index == _touch_duck_id:
-			_touch_duck_id = -1
-			player.set_crouch(false,"touch")
-			player.set_crouch(false,"button")
+			return
+		if event.pressed:
+			if not _mouse_action.is_empty():
+				if _mouse_action=="duck": player.set_crouch(false,"mouse")
+				else: player.release_jump("mouse")
+			_mouse_action=""
+			_mouse_action="pause" if _pause_hit(event.position) else ("duck" if CROUCH_HIT_RECT.has_point(event.position) else "jump")
+			if _mouse_action=="duck": player.set_crouch(true,"mouse")
+			elif _mouse_action=="jump": player.press_jump("mouse")
 			get_viewport().set_input_as_handled()
+		elif not _mouse_action.is_empty():
+			var was_pause:=_mouse_action=="pause"
+			if _mouse_action=="duck": player.set_crouch(false,"mouse")
+			elif _mouse_action=="jump": player.release_jump("mouse")
+			_mouse_action=""
+			get_viewport().set_input_as_handled()
+			if was_pause and _pause_hit(event.position): _pause_run()
 
 func _go_back() -> void:
 	match status:
@@ -693,7 +754,7 @@ func _notification(what: int) -> void:
 		return
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		_go_back()
-	elif what == NOTIFICATION_APPLICATION_PAUSED and status == "running":
+	elif what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT] and status == "running":
 		_pause_run()
 
 func _unhandled_input(event: InputEvent) -> void:

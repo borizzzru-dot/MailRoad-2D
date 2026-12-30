@@ -61,3 +61,18 @@ ID из `cast_v15.json` и отдельным `--output`, затем совме�
 (`Systran/faster-whisper-small`, revision `536b0662742c02347bc0e980a01041f333bce120`,
 `faster-whisper==1.2.1`). Передавайте локальную модель и OGG-файлы; аудио
 никуда не отправляется.
+
+## Реакции в меню (v16)
+
+Файл `menu_dialogue_v16.json` содержит семь реплик зон касания и две резервные
+реплики, с ручными ударениями и паузами. Рендерер `render_menu_dialogue.py`
+использует только TeraTTSv2 distilled / `ru_f1` того же закреплённого релиза,
+что и сюжет, PyTorch не требует. Передайте каталог той же модели,
+`--asr` с Vosk и `--out`; исходные 56 OGG не меняются.
+
+```sh
+python tools/voice/render_menu_dialogue.py --tera /path/to/teratts \
+ --asr /path/to/vosk-model-small-ru-0.22 --out /tmp/mailroad-menu-voice --threads 3
+```
+
+Проверка готовых реплик: `python tools/voice/verify_menu_voice_pack.py`.

@@ -1,0 +1,15 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+OK difficulty 0 180 seconds; start 180; end 270.0
+OK difficulty 1 180 seconds; start 180; end 300.0
+OK difficulty 2 180 seconds; start 180; end 330.0
+OK district 1 40 seeds, 4 gates, 16 letters, 60–68 hazards
+OK district 2 40 seeds, 4 gates, 16 letters, 60–68 hazards
+OK district 3 40 seeds, 4 gates, 16 letters, 60–68 hazards
+OK district 4 40 seeds, 4 gates, 16 letters, 60–68 hazards
+OK district 5 40 seeds, 4 gates, 16 letters, 60–68 hazards
+OK district 6 40 seeds, 4 gates, 16 letters, 60–68 hazards
+OK district 7 40 seeds, 4 gates, 16 letters, 60–68 hazards
+OK district 8 40 seeds, 4 gates, 16 letters, 60–68 hazards
+OK 320 seeds; minimum ground letter/hazard spacing 345.909751578028
+OK 500 fastest endless batches; minimum hazard separation 470.317026972771

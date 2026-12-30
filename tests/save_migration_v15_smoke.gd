@@ -24,4 +24,8 @@ func _run() -> void:
 	assert(gd.save_progress())
 	assert(cfg.load("user://save.cfg")==OK and cfg.get_value("legacy","user_key")=="retain_me")
 	print("PASS v14 save retained; 5th district unlocked, records/settings and unknown keys preserved")
+	# Release the looping music decoder before test-scene shutdown.
+	root.get_node("MusicManager").stop_for_exit()
+	OS.delay_msec(450)
+	await process_frame
 	quit()

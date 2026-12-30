@@ -1,0 +1,96 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+OK: real menu entered
+OK: settings reachable
+OK: settings Russian page
+OK: voice notices reachable
+OK: license view
+OK: license back
+OK: reduced motion toggle
+OK: reduced motion enabled
+OK: reduced motion toggled off
+OK: update entry reachable
+OK: update section
+OK: update back
+OK: settings back
+OK: campaign chapter chooser
+OK: city overview accessible
+OK: connected city has 8 districts
+OK: city overview back
+OK: new districts page
+OK: new route cards available
+OK: first map page restored
+OK: initial route unlocked only
+OK: intro pauses gameplay
+OK: real imported dialogue stream playing while game paused
+OK: voiced dialogue advance
+OK: dialogue skip
+OK: intro resumes actual physics
+OK: actual jump animation
+OK: pause stops game motion
+OK: resume button
+OK: resume unpauses
+OK: chapter 1 complete through live physics, all 4 delivery gates (score 272, stamps 8, health 3)
+OK: chapter 1 exactly 180 active seconds and all 16 letters
+OK: chapter 1 normal 180→300 speed ramp
+OK: chapter 1 score/medal saved
+OK: chapter 1 optional objective completed
+OK: next chapter button
+OK: chapter 2 complete through live physics, all 4 delivery gates (score 276, stamps 8, health 3)
+OK: chapter 2 exactly 180 active seconds and all 16 letters
+OK: chapter 2 normal 180→300 speed ramp
+OK: chapter 2 score/medal saved
+OK: chapter 2 optional objective completed
+OK: next chapter button
+OK: chapter 3 complete through live physics, all 4 delivery gates (score 280, stamps 8, health 3)
+OK: chapter 3 exactly 180 active seconds and all 16 letters
+OK: chapter 3 normal 180→300 speed ramp
+OK: chapter 3 score/medal saved
+OK: chapter 3 optional objective completed
+OK: next chapter button
+OK: chapter 4 complete through live physics, all 4 delivery gates (score 272, stamps 8, health 3)
+OK: chapter 4 exactly 180 active seconds and all 16 letters
+OK: chapter 4 normal 180→300 speed ramp
+OK: chapter 4 score/medal saved
+OK: chapter 4 optional objective completed
+OK: next chapter button
+OK: chapter 5 complete through live physics, all 4 delivery gates (score 276, stamps 8, health 3)
+OK: chapter 5 exactly 180 active seconds and all 16 letters
+OK: chapter 5 normal 180→300 speed ramp
+OK: chapter 5 score/medal saved
+OK: chapter 5 optional objective completed
+OK: next chapter button
+OK: chapter 6 complete through live physics, all 4 delivery gates (score 280, stamps 8, health 3)
+OK: chapter 6 exactly 180 active seconds and all 16 letters
+OK: chapter 6 normal 180→300 speed ramp
+OK: chapter 6 score/medal saved
+OK: chapter 6 optional objective completed
+OK: next chapter button
+OK: chapter 7 complete through live physics, all 4 delivery gates (score 272, stamps 8, health 3)
+OK: chapter 7 exactly 180 active seconds and all 16 letters
+OK: chapter 7 normal 180→300 speed ramp
+OK: chapter 7 score/medal saved
+OK: chapter 7 optional objective completed
+OK: next chapter button
+OK: chapter 8 complete through live physics, all 4 delivery gates (score 276, stamps 8, health 3)
+OK: chapter 8 exactly 180 active seconds and all 16 letters
+OK: chapter 8 normal 180→300 speed ramp
+OK: chapter 8 score/medal saved
+OK: chapter 8 optional objective completed
+OK: campaign end opens endless route
+OK: endless running
+OK: endless letters + stamps + delivery
+OK: obstacle collision ends last heart
+OK: endless record saved
+OK: failed screen returns menu
+OK: save restores progression, medals, endless record
+OK: experience, route progress and rank rewards retained
+OK: checkpoint records first successful delivery
+OK: insufficient letters fails next gate, no duplicate delivery
+OK: checkpoint retry button
+OK: checkpoint restores score, restored destination and position
+OK: checkpoint persisted to local save
+OK: resume exact seeded route from persisted checkpoint
+OK: difficulty 0 health model
+OK: difficulty 1 health model
+OK: difficulty 2 health model

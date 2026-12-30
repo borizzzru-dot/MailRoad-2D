@@ -43,8 +43,8 @@ func _run() -> void:
 		for obs in get_nodes_in_group("obstacles"):
 			var dx: float = obs.position.x-game.player.position.x
 			obstacles_seen[obs.kind]=true
-			if obs.kind==6 and dx > -44.0 and dx < 110.0: duck=true
-			elif obs.kind!=6 and dx>0: nearest=minf(nearest,dx)
+			if obs.kind in [6,7] and dx > -44.0 and dx < 110.0: duck=true
+			elif obs.kind not in [6,7] and dx>0: nearest=minf(nearest,dx)
 		game.player.set_crouch(duck,"test")
 		if not duck and game.player.is_on_floor() and nearest < game.speed*0.30:
 			game.player.request_jump()
@@ -68,7 +68,7 @@ func _run() -> void:
 	check(regions_seen.size()==10,"all ten regions including countryside, mountain and coast")
 	check(moods_seen.size()==5,"all five weather moods scheduled")
 	check(textures_seen.size()==10,"all ten actual district textures loaded")
-	check(obstacles_seen.size()==7,"all seven hazard types spawned")
+	check(obstacles_seen.size()==8,"all eight hazard types spawned")
 	check(game.speed>=319.5 and game.speed<=320.1,"smooth progression reaches bounded 320 px/s")
 	check(game.mail_collected>0 and game.mail_collected<=ceili(game._endless_batch_index/2.0),"rare letters spaced at least two batches")
 	check(game.delivered>0 and game.score>0,"endless delivers and scores")
@@ -81,6 +81,8 @@ func _run() -> void:
 	await wait_frames(8)
 	gd.load_save()
 	check(gd.endless_best>=record,"endless record saved at exit")
+	var music := root.get_node_or_null("MusicManager")
+	if music != null and music.has_method("stop_for_exit"): music.stop_for_exit()
 	OS.delay_msec(450)
 	await wait_frames(10)
 	quit(1 if failed else 0)

@@ -17,6 +17,8 @@ script = ExtResource("3")
 idle_preview = true
 sprite_scale = 0.60
 
+[node name="MenuSpeech" type="AudioStreamPlayer" parent="."]
+
 [node name="Chrome" type="Control" parent="."]
 layout_mode = 0
 offset_right = 480.0

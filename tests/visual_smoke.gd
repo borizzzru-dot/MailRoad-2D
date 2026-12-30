@@ -115,7 +115,7 @@ func _run() -> void:
 	await picture("06-route1")
 	var touch := InputEventScreenTouch.new()
 	touch.index = 0
-	touch.position = Vector2(65,253)*scale_to_window
+	touch.position = Vector2(28,252)*scale_to_window
 	touch.pressed = true
 	Input.parse_input_event(touch)
 	await wait_frame(7)
@@ -123,7 +123,7 @@ func _run() -> void:
 	await picture("06b-crouch")
 	touch = InputEventScreenTouch.new()
 	touch.index = 0
-	touch.position = Vector2(65,253)*scale_to_window
+	touch.position = Vector2(28,252)*scale_to_window
 	touch.pressed = false
 	Input.parse_input_event(touch)
 	await wait_frame(5)
@@ -143,5 +143,7 @@ func _run() -> void:
 		await wait_frame(14)
 		await picture("0%d-route%d" % [8+c,c+1])
 		current_scene._stop_audio()
+	var music := root.get_node_or_null("MusicManager")
+	if music != null and music.has_method("stop_for_exit"): music.stop_for_exit()
 	OS.delay_msec(250)
 	quit(1 if failed else 0)

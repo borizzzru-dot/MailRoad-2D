@@ -89,4 +89,8 @@ func _run() -> void:
 	weather.configure(3,false)
 	check(not weather.endless_mode and is_zero_approx(weather.snow_strength) and weather.weather_name=="Вечер","campaign evening unchanged after endless")
 	print("ENDLESS WEATHER CHECKS COMPLETE FAILURES: ", failures)
+	# Release the looping music decoder before test-scene shutdown.
+	root.get_node("MusicManager").stop_for_exit()
+	OS.delay_msec(450)
+	await process_frame
 	quit(1 if failures else 0)

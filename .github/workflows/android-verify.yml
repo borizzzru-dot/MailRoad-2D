@@ -4,7 +4,7 @@ on:
     inputs:
       tag:
         description: Тег тестируемого черновика релиза
-        default: v15.0
+        default: v16.0
         required: true
         type: string
 permissions:
@@ -43,6 +43,12 @@ jobs:
           assert m['signerSha256']==os.environ['EXPECTED_CERT'] and m['size']==len(b) and m['sha256']==hashlib.sha256(b).hexdigest()
           assert m['versionName']==os.environ['RELEASE_TAG'][1:] and m['versionCode']==int(m['versionName'].split('.')[0])
           PY
+      - name: Скачать неизменённую публичную предыдущую версию
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/borizzzru-dot/MailRoad-2D/releases/download/v15.0/MailRoad-v15.0.apk -o candidate/previous-v15.apk
+          echo '1bdfc10c145b9b871abec289c4aafc04478cb1c77faa2be51f7e54b15a060037  candidate/previous-v15.apk' | sha256sum -c -
       - name: Проверить подпись, пакет и выравнивание
         shell: bash
         run: |
@@ -71,7 +77,7 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
-          script: python3 tools/android_release_smoke.py candidate/MailRoad-${{ inputs.tag }}.apk
+          script: python3 tools/android_release_smoke.py candidate/MailRoad-${{ inputs.tag }}.apk candidate/previous-v15.apk
       - name: Сохранить доказательства проверки
         if: always()
         uses: actions/upload-artifact@v4

@@ -1,0 +1,9 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+OK: hawk visibly starts above the route, four original animation frames
+OK: hawk swoops downward before crossing
+OK: standing collides with diving hawk
+OK: keyboard crouch active
+OK: crouching safely avoids hawk
+OK: release restores standing
+OK: full jump cannot bypass hawk's low swoop

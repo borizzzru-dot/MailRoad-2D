@@ -1,0 +1,122 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+OK: district 1 difficulty 1 starts 180 px/s
+OK: district 1: 16 letters, 60 hazards, 4 hawks
+OK: dialogue does not advance active game time
+OK: delivery 1 at active 45.000s
+OK: dialogue does not advance active game time
+OK: delivery 2 at active 90.000s
+OK: dialogue does not advance active game time
+OK: delivery 3 at active 135.000s
+OK: dialogue does not advance active game time
+OK: district 1 completes all deliveries and exact letters
+OK: district 1 exactly 180 active sec, final speed 299.99
+OK: difficulty hearts never exceed starting count
+OK: district 2 difficulty 1 starts 180 px/s
+OK: district 2: 16 letters, 64 hazards, 4 hawks
+OK: dialogue does not advance active game time
+OK: delivery 1 at active 45.000s
+OK: dialogue does not advance active game time
+OK: delivery 2 at active 90.000s
+OK: dialogue does not advance active game time
+OK: delivery 3 at active 135.000s
+OK: dialogue does not advance active game time
+OK: district 2 completes all deliveries and exact letters
+OK: district 2 exactly 180 active sec, final speed 299.99
+OK: difficulty hearts never exceed starting count
+OK: district 3 difficulty 1 starts 180 px/s
+OK: district 3: 16 letters, 68 hazards, 4 hawks
+OK: dialogue does not advance active game time
+OK: delivery 1 at active 45.000s
+OK: dialogue does not advance active game time
+OK: delivery 2 at active 90.000s
+OK: dialogue does not advance active game time
+OK: delivery 3 at active 135.000s
+OK: dialogue does not advance active game time
+OK: district 3 completes all deliveries and exact letters
+OK: district 3 exactly 180 active sec, final speed 299.99
+OK: difficulty hearts never exceed starting count
+OK: district 4 difficulty 1 starts 180 px/s
+OK: district 4: 16 letters, 60 hazards, 4 hawks
+OK: dialogue does not advance active game time
+OK: delivery 1 at active 45.000s
+OK: dialogue does not advance active game time
+OK: delivery 2 at active 90.000s
+OK: dialogue does not advance active game time
+OK: delivery 3 at active 135.000s
+OK: dialogue does not advance active game time
+OK: district 4 completes all deliveries and exact letters
+OK: district 4 exactly 180 active sec, final speed 299.99
+OK: difficulty hearts never exceed starting count
+OK: district 5 difficulty 1 starts 180 px/s
+OK: district 5: 16 letters, 64 hazards, 8 hawks
+OK: dialogue does not advance active game time
+OK: delivery 1 at active 45.000s
+OK: dialogue does not advance active game time
+OK: delivery 2 at active 90.000s
+OK: dialogue does not advance active game time
+OK: delivery 3 at active 135.000s
+OK: dialogue does not advance active game time
+OK: district 5 completes all deliveries and exact letters
+OK: district 5 exactly 180 active sec, final speed 299.99
+OK: difficulty hearts never exceed starting count
+OK: district 6 difficulty 1 starts 180 px/s
+OK: district 6: 16 letters, 68 hazards, 8 hawks
+OK: dialogue does not advance active game time
+OK: delivery 1 at active 45.000s
+OK: dialogue does not advance active game time
+OK: delivery 2 at active 90.000s
+OK: dialogue does not advance active game time
+OK: delivery 3 at active 135.000s
+OK: dialogue does not advance active game time
+OK: district 6 completes all deliveries and exact letters
+OK: district 6 exactly 180 active sec, final speed 299.99
+OK: difficulty hearts never exceed starting count
+OK: district 7 difficulty 1 starts 180 px/s
+OK: district 7: 16 letters, 60 hazards, 8 hawks
+OK: dialogue does not advance active game time
+OK: delivery 1 at active 45.000s
+OK: dialogue does not advance active game time
+OK: delivery 2 at active 90.000s
+OK: dialogue does not advance active game time
+OK: delivery 3 at active 135.000s
+OK: dialogue does not advance active game time
+OK: district 7 completes all deliveries and exact letters
+OK: district 7 exactly 180 active sec, final speed 299.99
+OK: difficulty hearts never exceed starting count
+OK: district 8 difficulty 1 starts 180 px/s
+OK: district 8: 16 letters, 64 hazards, 8 hawks
+OK: dialogue does not advance active game time
+OK: delivery 1 at active 45.000s
+OK: dialogue does not advance active game time
+OK: delivery 2 at active 90.000s
+OK: dialogue does not advance active game time
+OK: delivery 3 at active 135.000s
+OK: dialogue does not advance active game time
+OK: district 8 completes all deliveries and exact letters
+OK: district 8 exactly 180 active sec, final speed 299.99
+OK: difficulty hearts never exceed starting count
+OK: district 1 difficulty 0 starts 180 px/s
+OK: district 1: 16 letters, 60 hazards, 4 hawks
+OK: dialogue does not advance active game time
+OK: delivery 1 at active 45.000s
+OK: dialogue does not advance active game time
+OK: delivery 2 at active 90.000s
+OK: dialogue does not advance active game time
+OK: delivery 3 at active 135.000s
+OK: dialogue does not advance active game time
+OK: district 1 completes all deliveries and exact letters
+OK: district 1 exactly 180 active sec, final speed 270.00
+OK: difficulty hearts never exceed starting count
+OK: district 8 difficulty 2 starts 180 px/s
+OK: district 8: 16 letters, 64 hazards, 8 hawks
+OK: dialogue does not advance active game time
+OK: delivery 1 at active 45.000s
+OK: dialogue does not advance active game time
+OK: delivery 2 at active 90.000s
+OK: dialogue does not advance active game time
+OK: delivery 3 at active 135.000s
+OK: dialogue does not advance active game time
+OK: district 8 completes all deliveries and exact letters
+OK: district 8 exactly 180 active sec, final speed 329.99
+OK: difficulty hearts never exceed starting count

@@ -23,7 +23,12 @@ def check(project: Path):
     entries=re.findall(r'\["([^"\n]+)","([^"\n]+)"\]',campaign)
     assert len(entries)==len(rows), 'campaign/manifest line count differs'
     expected={f'c{c}_{l:02d}.ogg' for c in range(1,9) for l in range(1,8)}
-    assert {p.name for p in assets.glob('*.ogg')}==expected, 'missing or extra clips'
+    actual={p.name for p in assets.glob('*.ogg')}
+    assert {name for name in actual if not name.startswith('menu_')}==expected, 'missing or extra campaign clips'
+    # Menu audio is independently checked; do not relax campaign integrity.
+    if any(name.startswith('menu_') for name in actual) or (assets/'menu_manifest.json').exists():
+        from verify_menu_voice_pack import check as check_menu
+        check_menu(project)
     assert {r['id']+'.ogg' for r in rows}==expected, 'manifest IDs differ'
     sizes=0; total=0.0; exact=0
     for i, (row,(role, text)) in enumerate(zip(rows,entries)):

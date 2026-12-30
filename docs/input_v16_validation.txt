@@ -1,0 +1,26 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+OK: fast down/up in one frame produces short jump
+OK: crouch hitbox at actual window (960, 540)
+OK: same-frame release→jump at (960, 540)
+OK: crouch hitbox at actual window (800, 600)
+OK: same-frame release→jump at (800, 600)
+OK: crouch hitbox at actual window (1200, 600)
+OK: same-frame release→jump at (1200, 600)
+OK: two crouch fingers held
+OK: releasing one finger leaves second crouch active
+OK: crouch takes priority over simultaneous jump tap
+OK: canceled crouch touch immediately allows jump
+OK: real mouse hold crouches
+OK: same-frame mouse release→jump
+OK: touch-generated mouse cannot double jump
+OK: tap just before landing buffered into next jump
+OK: pause clears all held control state
+OK: actual touch resumes game
+OK: keyboard quick jump after pause
+OK: keyboard crouch release→jump works
+OK: focus loss clears held touches and pauses
+OK: jump works after focus-loss reset

@@ -23,4 +23,8 @@ func _run() -> void:
 	print("PASS updater scene on desktop; min size ", panel.get_minimum_size())
 	parent.queue_free()
 	await process_frame
+	# Release the looping music decoder before test-scene shutdown.
+	root.get_node("MusicManager").stop_for_exit()
+	OS.delay_msec(450)
+	await process_frame
 	quit()

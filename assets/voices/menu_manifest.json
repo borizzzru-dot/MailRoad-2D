@@ -1,0 +1,269 @@
+{
+  "version": 16,
+  "voice": "ru_f1",
+  "model": "TeraTTSv2 distilled",
+  "model_source": "https://huggingface.co/TeraSpace/TeraTTSv2",
+  "revision": "4c3bf2eb99c148cb657af10bd3bf717befb714c8",
+  "onnx_sha256": {
+    "duration_predictor.onnx": "15248b4751493fe48543f01164cd9b74d103b4483c63367a01c344442ebf03d8",
+    "sampler_distilled_cfg3_8step.onnx": "921a050f19794bf97234ca8ffc0298559eaca466d9f7f3b72ec41dfefb37acc6",
+    "text_encoder.onnx": "d59b7911fe9e465988f26bedbf7c34ef9b2c5588d9b0da5f86d41340a3324a12",
+    "vocoder.onnx": "d4e4cf9a9b9de8cca28f309c4cb7735327322b5a764ba61dfc3706c3c7942c07"
+  },
+  "format": "OGG Vorbis, mono, 48000 Hz",
+  "license_files": [
+    "NOTICE.txt",
+    "LICENSE-TERATTS.txt",
+    "LICENSE-TERATTS-OPENRAIL.txt"
+  ],
+  "lines": [
+    {
+      "id": "menu_hat",
+      "zone": "hat",
+      "text": "Ой, моя фуражка! Она должна сидеть ровно.",
+      "marked": "Ой, мо+я фур+ажка! Он+а должн+а сид+еть р+овно.",
+      "tone": "мягкое удивление, затем собранность",
+      "speaker": "ru_f1",
+      "model": "TeraTTSv2 distilled",
+      "seed": 13264,
+      "take": 1,
+      "length_scale_multiplier": 1.0,
+      "segments": [
+        {
+          "marked": "Ой, мо+я фур+ажка!",
+          "length_scale": 1.03,
+          "pause_ms": 105
+        },
+        {
+          "marked": "Он+а должн+а сид+еть р+овно.",
+          "length_scale": 1.08,
+          "pause_ms": 0
+        }
+      ],
+      "file": "res://assets/voices/menu_hat.ogg",
+      "sha256": "b4915dd0e79b6582fe3cf878e2c8843782aa81e0ca8f84ec03394f9d85ade95b",
+      "duration_seconds": 4.076,
+      "peak_dbfs": -3.1,
+      "rms_dbfs": -21.24,
+      "vosk_transcript": "ой моя фуражка она должна сидеть ровно",
+      "vosk_word_errors": 0
+    },
+    {
+      "id": "menu_face",
+      "zone": "face",
+      "text": "Что такое? Я немного смущаюсь.",
+      "marked": "Что так+ое? Я немн+ого смущ+аюсь.",
+      "tone": "скромная улыбка и лёгкое смущение",
+      "speaker": "ru_f1",
+      "model": "TeraTTSv2 distilled",
+      "seed": 14437,
+      "take": 2,
+      "length_scale_multiplier": 1.05,
+      "segments": [
+        {
+          "marked": "Что так+ое?",
+          "length_scale": 1.06,
+          "pause_ms": 105
+        },
+        {
+          "marked": "Я немн+ого смущ+аюсь.",
+          "length_scale": 1.12,
+          "pause_ms": 0
+        }
+      ],
+      "file": "res://assets/voices/menu_face.ogg",
+      "sha256": "cc3cd3b9e0c358f0c0105d7a6787d362f13f3885dbe3221c80818173116969fb",
+      "duration_seconds": 3.733,
+      "peak_dbfs": -6.32,
+      "rms_dbfs": -21.27,
+      "vosk_transcript": "что такое я немного смущаюсь",
+      "vosk_word_errors": 0
+    },
+    {
+      "id": "menu_uniform",
+      "zone": "uniform",
+      "text": "Форма в порядке? Спасибо, я старалась!",
+      "marked": "Ф+орма в пор+ядке? Спас+ибо, я стар+алась!",
+      "tone": "заботится о форме, весело благодарит",
+      "speaker": "ru_f1",
+      "model": "TeraTTSv2 distilled",
+      "seed": 19341,
+      "take": 3,
+      "length_scale_multiplier": 0.98,
+      "segments": [
+        {
+          "marked": "Ф+орма в пор+ядке?",
+          "length_scale": 1.03,
+          "pause_ms": 90
+        },
+        {
+          "marked": "Спас+ибо, я стар+алась!",
+          "length_scale": 1.02,
+          "pause_ms": 0
+        }
+      ],
+      "file": "res://assets/voices/menu_uniform.ogg",
+      "sha256": "9186af2393467acf5a52d63cec3250c8fa78e971146777b8c937d1013dce8433",
+      "duration_seconds": 3.52,
+      "peak_dbfs": -5.45,
+      "rms_dbfs": -21.29,
+      "vosk_transcript": "форма в порядке спасибо я старалась",
+      "vosk_word_errors": 0
+    },
+    {
+      "id": "menu_hands",
+      "zone": "hands",
+      "text": "Мне неловко! Но я рада знакомству.",
+      "marked": "Мне н+еловко! Но я р+ада знак+омству.",
+      "tone": "дружелюбная скромность",
+      "speaker": "ru_f1",
+      "model": "TeraTTSv2 distilled",
+      "seed": 15981,
+      "take": 1,
+      "length_scale_multiplier": 1.0,
+      "segments": [
+        {
+          "marked": "Мне н+еловко!",
+          "length_scale": 1.06,
+          "pause_ms": 110
+        },
+        {
+          "marked": "Но я р+ада знак+омству.",
+          "length_scale": 1.08,
+          "pause_ms": 0
+        }
+      ],
+      "file": "res://assets/voices/menu_hands.ogg",
+      "sha256": "4e0c866a6938a09c86c40d7492294bdc5abb6db99c15e45f17eadc6ec3691ea7",
+      "duration_seconds": 3.628,
+      "peak_dbfs": -8.99,
+      "rms_dbfs": -21.29,
+      "vosk_transcript": "мне неловко но я рада знакомству",
+      "vosk_word_errors": 0
+    },
+    {
+      "id": "menu_bag",
+      "zone": "bag",
+      "text": "Берегу письма. Они очень важные.",
+      "marked": "Берег+у п+исьма. Он+и +очень в+ажные.",
+      "tone": "внимательность, гордость за работу",
+      "speaker": "ru_f1",
+      "model": "TeraTTSv2 distilled",
+      "seed": 13017,
+      "take": 1,
+      "length_scale_multiplier": 1.0,
+      "segments": null,
+      "file": "res://assets/voices/menu_bag.ogg",
+      "sha256": "7f65170092e3158be3a00260d383347b5728efc6cd96ec9ad6c24abea4ba5f75",
+      "duration_seconds": 3.024,
+      "peak_dbfs": -5.45,
+      "rms_dbfs": -21.06,
+      "vosk_transcript": "берегу письма они очень важные",
+      "vosk_word_errors": 0
+    },
+    {
+      "id": "menu_shoes",
+      "zone": "shoes",
+      "text": "Удобные ботинки — мой секрет долгих маршрутов.",
+      "marked": "Уд+обные бот+инки — мой секр+ет д+олгих маршр+утов.",
+      "tone": "лёгкая шутка о работе",
+      "speaker": "ru_f1",
+      "model": "TeraTTSv2 distilled",
+      "seed": 16241,
+      "take": 1,
+      "length_scale_multiplier": 1.0,
+      "segments": null,
+      "file": "res://assets/voices/menu_shoes.ogg",
+      "sha256": "b44ce3624210da750ff4a1f1cdb8d5c77d11807a4a74673cd91a706539731af0",
+      "duration_seconds": 3.481,
+      "peak_dbfs": -5.09,
+      "rms_dbfs": -21.01,
+      "vosk_transcript": "удобные ботинки мой секрет долгих маршрутов",
+      "vosk_word_errors": 0
+    },
+    {
+      "id": "menu_hair",
+      "zone": "hair",
+      "text": "Ой, мои волосы! Ветер их растрепал.",
+      "marked": "Ой, мо+и в+олосы! В+етер их растреп+ал.",
+      "tone": "лёгкое удивление, затем улыбка",
+      "speaker": "ru_f1",
+      "model": "TeraTTSv2 distilled",
+      "seed": 14603,
+      "take": 1,
+      "length_scale_multiplier": 1.0,
+      "segments": [
+        {
+          "marked": "Ой, мо+и в+олосы!",
+          "length_scale": 1.03,
+          "pause_ms": 105
+        },
+        {
+          "marked": "В+етер их растреп+ал.",
+          "length_scale": 1.07,
+          "pause_ms": 0
+        }
+      ],
+      "file": "res://assets/voices/menu_hair.ogg",
+      "sha256": "544259da9e1a31c42bef951beda56c33f53ba6ba59d515e3b1742f39f9d6dd18",
+      "duration_seconds": 3.661,
+      "peak_dbfs": -3.12,
+      "rms_dbfs": -21.29,
+      "vosk_transcript": "ой мои волосы ветер их растрепал",
+      "vosk_word_errors": 0
+    },
+    {
+      "id": "menu_idle",
+      "zone": "idle",
+      "text": "Ну что, отправляемся?",
+      "marked": "Ну что, отправл+яемся?",
+      "tone": "живое приглашение начать маршрут",
+      "speaker": "ru_f1",
+      "model": "TeraTTSv2 distilled",
+      "seed": 14525,
+      "take": 1,
+      "length_scale_multiplier": 1.0,
+      "segments": null,
+      "file": "res://assets/voices/menu_idle.ogg",
+      "sha256": "774538845fd1824dbbbad806465a2b32a1c8ec29651202e6759328e9453ba93f",
+      "duration_seconds": 1.959,
+      "peak_dbfs": -3.92,
+      "rms_dbfs": -21.23,
+      "vosk_transcript": "ну что отправляемся",
+      "vosk_word_errors": 0
+    },
+    {
+      "id": "menu_wave",
+      "zone": "wave",
+      "text": "Увидимся на улицах города!",
+      "marked": "Ув+идимся на +улицах г+орода!",
+      "tone": "дружелюбное прощание",
+      "speaker": "ru_f1",
+      "model": "TeraTTSv2 distilled",
+      "seed": 14798,
+      "take": 1,
+      "length_scale_multiplier": 1.0,
+      "segments": null,
+      "file": "res://assets/voices/menu_wave.ogg",
+      "sha256": "cea4635a3f6bdeb20d71cd42abce909e07e65e0137d9ce9c2f324a890464e16a",
+      "duration_seconds": 2.25,
+      "peak_dbfs": -8.32,
+      "rms_dbfs": -21.16,
+      "vosk_transcript": "увидимся на улицах города",
+      "vosk_word_errors": 0
+    }
+  ],
+  "qa": "Vosk small ru 0.22 independently recognized every final decoded OGG word-for-word after punctuation, case, and ё/е normalization. No human listening test; perceived naturalness and acting quality remain subjective.",
+  "voice_style_sha256": {
+    "style_dp.npy": "189e1eabfccf8f0f76a6b10d84ba0fdde18de2ecc2c2e16e3a790f961db95382",
+    "style_ttl.npy": "489cb6d10f3e2528d7ac4b3e4d8b01ca54d44b98d193dd26684b16c3a24bd9a7"
+  },
+  "summary": {
+    "clips": 9,
+    "implemented_tap_zones": 7,
+    "optional_idle_wave": 2,
+    "duration_seconds": 29.33,
+    "size_bytes": 310765,
+    "vosk_exact": 9
+  }
+}

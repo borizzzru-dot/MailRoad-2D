@@ -12,7 +12,7 @@ const RAIN_CLOUD := Color(0.52, 0.60, 0.71, 1)
 const DROP_COUNT := 72
 const SNOW_COUNT := 44
 const WIND_COUNT := 24
-const WEATHER_BLEND_SECONDS := 2.5
+const WEATHER_BLEND_SECONDS := 2.8
 const ENDLESS_NAMES := ["Ясно", "Облачно", "Дождь", "Снег", "Ветер"]
 # x: cloud amount, y: rain, z: snow, w: wind. Transition from the
 # current mix, not the previous target; repeated requests never flash.
@@ -35,6 +35,17 @@ var _blend_elapsed := 0.0
 var _blend_from := Vector4.ZERO
 var _blend_target := Vector4.ZERO
 var _blend_current := Vector4.ZERO
+# District-dependent sky warmth and coastal cloud speed are blended just like
+# weather itself; changing into evening or onto the coast no longer snaps.
+var _night_from := 0.0
+var _night_target := 0.0
+var _night_current := 0.0
+var _district_wind_from := 1.0
+var _district_wind_target := 1.0
+var _district_wind_current := 1.0
+var _label_from := "Ясно"
+var _label_target := "Ясно"
+var _label_alpha_from := 1.0
 var _motion_time := 0.0
 var weather_name := "Ясно"
 var chapter := -1
@@ -74,6 +85,7 @@ func _ready() -> void:
 
 func configure(route: int, reduce_motion: bool) -> void:
 	endless_mode = false
+	label.self_modulate.a = 1.0
 	snow_strength = 0.0
 	wind_strength = 0.0
 	chapter = route
@@ -92,16 +104,28 @@ func configure(route: int, reduce_motion: bool) -> void:
 
 
 func configure_endless(district: int, mood: int, reduce_motion: bool) -> void:
+	var next_district := clampi(district, 1, 10)
+	var next_mood := clampi(mood, 0, ENDLESS_NAMES.size() - 1)
 	var was_endless := endless_mode
+	# Region/weather schedulers can both run on the same frame. A repeated
+	# identical request must not keep resetting an in-progress blend.
+	if was_endless and next_district == endless_district and next_mood == endless_mood and reduced_motion == reduce_motion:
+		return
 	endless_mode = true
-	endless_district = clampi(district, 1, 10)
-	endless_mood = clampi(mood, 0, ENDLESS_NAMES.size() - 1)
+	endless_district = next_district
+	endless_mood = next_mood
 	chapter = endless_district - 1
 	reduced_motion = reduce_motion
 	_blend_from = _blend_current
 	_blend_target = ENDLESS_MOODS[endless_mood]
+	_night_from = _night_current
+	_night_target = 1.0 if endless_district in [4, 8] else 0.0
+	_district_wind_from = _district_wind_current
+	_district_wind_target = 1.5 if endless_district in [3, 7, 10] else 1.0
+	_label_from = weather_name
+	_label_target = ENDLESS_NAMES[endless_mood]
+	_label_alpha_from = label.self_modulate.a
 	_blend_elapsed = 0.0 if was_endless else WEATHER_BLEND_SECONDS
-	weather_name = ENDLESS_NAMES[endless_mood]
 	for cloud in [storm, clouds, high_clouds]:
 		cloud.set_process(not reduced_motion)
 	_update_endless(0.0)
@@ -111,6 +135,17 @@ func _update_endless(delta: float) -> void:
 	_blend_elapsed = minf(_blend_elapsed + delta, WEATHER_BLEND_SECONDS)
 	var t := smoothstep(0.0, WEATHER_BLEND_SECONDS, _blend_elapsed)
 	_blend_current = _blend_from.lerp(_blend_target, t)
+	_night_current = lerpf(_night_from, _night_target, t)
+	_district_wind_current = lerpf(_district_wind_from, _district_wind_target, t)
+	# The visible label changes near the middle of the actual weather blend,
+	# with a gentle text-only fade, rather than announcing a hard switch.
+	weather_name = _label_from if t < 0.5 else _label_target
+	if _label_from == _label_target:
+		label.self_modulate.a = lerpf(_label_alpha_from, 1.0, t)
+	elif t < 0.5:
+		label.self_modulate.a = lerpf(_label_alpha_from, 0.55, t * 2.0)
+	else:
+		label.self_modulate.a = lerpf(0.55, 1.0, (t - 0.5) * 2.0)
 	rain_strength = _blend_current.y
 	snow_strength = _blend_current.z
 	wind_strength = _blend_current.w
@@ -122,23 +157,23 @@ func _update_endless(delta: float) -> void:
 	var cloud_color := CLEAR_CLOUD.lerp(CLOUDY_CLOUD, darkness)
 	cloud_color = cloud_color.lerp(RAIN_CLOUD, rain_strength * 0.66)
 	cloud_color = cloud_color.lerp(Color(0.87, 0.94, 1.0), snow_strength * 0.70)
-	if endless_district in [4, 8]:
-		# The evening textures remain visibly evening in every weather.
-		sky_color *= Color(1.0, 0.94, 0.91)
-		cloud_color *= Color(1.0, 0.92, 0.90)
+	# The mood's evening warmth advances smoothly with the terrain blend.
+	sky_color *= Color.WHITE.lerp(Color(1.0, 0.94, 0.91), _night_current)
+	cloud_color *= Color.WHITE.lerp(Color(1.0, 0.92, 0.90), _night_current)
 	_apply_visuals(sky_color, cloud_color, darkness)
 	# Speeds obey reduced motion, including a gusty weather transition.
-	var district_wind := 1.5 if endless_district in [3, 7, 10] else 1.0
+	var district_wind := _district_wind_current
 	var gust := 1.0 + wind_strength * 2.8 + rain_strength * 0.35
 	var rates := [4.3, 5.8, 3.0]
 	for i in range(3):
 		var layer: Sprite2D = [storm, clouds, high_clouds][i]
 		layer.set("scroll_speed", 0.0 if reduced_motion else float(rates[i]) * district_wind * gust)
-	var decor := get_parent().get_node_or_null("DistrictDecor") as CanvasItem
-	if decor != null:
-		# Petals/mist/fireflies yield softly to snow or rain, without doubling
-		# the decorative particle count at full intensity.
-		decor.modulate.a = 1.0 - maxf(snow_strength, maxf(rain_strength * 0.85, wind_strength * 0.70))
+	var decor_opacity := 1.0 - maxf(snow_strength, maxf(rain_strength * 0.85, wind_strength * 0.70))
+	for name in ["DistrictDecor", "DistrictDecorOutgoing"]:
+		var decor := get_parent().get_node_or_null(name) as CanvasItem
+		if decor != null:
+			# Weather opacity is independent of each decor's terrain fade.
+			decor.modulate.a = decor_opacity
 
 
 func _process(delta: float) -> void:

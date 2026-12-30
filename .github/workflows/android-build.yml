@@ -2,7 +2,7 @@ name: Сборка Mail Road Android
 on:
   workflow_dispatch:
   push:
-    branches: ["candidate/v15*"]
+    branches: ["candidate/v16*"]
 permissions:
   contents: read
 jobs:
@@ -52,6 +52,7 @@ jobs:
           mkdir -p "$XDG_DATA_HOME"
           command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y ffmpeg)
           python3 tools/voice/verify_voice_pack.py
+          if python3 -c "import PIL" 2>/dev/null; then python3 tools/add_developer_signs_v16.py --verify; else sudo apt-get update -qq && sudo apt-get install -y python3-pil && /usr/bin/python3 tools/add_developer_signs_v16.py --verify; fi
           godot --version
           godot --headless --editor --import --quit
           godot --headless --script tests/layout_v15_smoke.gd
@@ -62,6 +63,13 @@ jobs:
           if [ -f tests/campaign_smoke.gd ]; then godot --headless --fixed-fps 60 --script tests/campaign_smoke.gd; fi
           godot --headless --script tests/updater_panel_smoke.gd
           godot --headless --script tests/v15_asset_smoke.gd
+          mkdir -p "$RUNNER_TEMP/mailroad-menu-data" "$RUNNER_TEMP/mailroad-music-data" "$RUNNER_TEMP/mailroad-hawk-data" "$RUNNER_TEMP/mailroad-timing-data" "$RUNNER_TEMP/mailroad-hearts-data" "$RUNNER_TEMP/mailroad-crossfade-data" "$RUNNER_TEMP/mailroad-input-data"
+          XDG_DATA_HOME="$RUNNER_TEMP/mailroad-menu-data" godot --headless --script tests/menu_v16_smoke.gd
+          XDG_DATA_HOME="$RUNNER_TEMP/mailroad-music-data" godot --headless --script tests/music_manager_smoke.gd
+          XDG_DATA_HOME="$RUNNER_TEMP/mailroad-hawk-data" godot --headless --fixed-fps 60 --script tests/hawk_v16_smoke.gd
+          XDG_DATA_HOME="$RUNNER_TEMP/mailroad-timing-data" godot --headless --fixed-fps 60 --script tests/campaign_v16_timing_smoke.gd
+          XDG_DATA_HOME="$RUNNER_TEMP/mailroad-hearts-data" godot --headless --fixed-fps 60 --script tests/hearts_v16_smoke.gd
+          XDG_DATA_HOME="$RUNNER_TEMP/mailroad-crossfade-data" godot --headless --fixed-fps 60 --script tests/endless_crossfade_v16_smoke.gd
           godot --headless --script tests/city_visual_smoke.gd
           godot --headless --fixed-fps 60 --script tests/endless_weather_smoke.gd
           if [ -f tests/sakura_v15_smoke.gd ]; then godot --headless --script tests/sakura_v15_smoke.gd; fi
@@ -76,9 +84,12 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --script tests/city_visual_smoke.gd
           if [ -f tests/visual_smoke.gd ]; then xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --script tests/visual_smoke.gd; fi
           xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --script tests/endless_visual_v15_smoke.gd
+          xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --script tests/endless_crossfade_v16_smoke.gd
+          xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --script tests/input_v16_visual_smoke.gd
+          MAILROAD_CAPTURE_DIR="$XDG_DATA_HOME/godot/app_userdata/Mail Road/mailroad_menu_screens" xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --script tests/menu_v16_smoke.gd
       - uses: actions/upload-artifact@v4
         with:
-          name: MailRoad-v15-visual-checks
+          name: MailRoad-v16-visual-checks
           path: ${{ runner.temp }}/mailroad-visual-data/godot/app_userdata/Mail Road/mailroad*screen*
           if-no-files-found: error
       - name: Экспорт Android без ключа

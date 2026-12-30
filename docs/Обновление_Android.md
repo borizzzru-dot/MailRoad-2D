@@ -22,7 +22,7 @@
    ```
    Если плагины уже есть, дописать значение в существующий массив.
 3. В редакторе **Проект → Установить шаблон сборки Android**. Для командной строки Godot 4.8 используйте `godot --headless --path <проект> --install-android-build-template --export-release Android <output.apk>`.
-4. В Android preset включить `gradle_build/use_gradle_build=true`; сохранить ID `com.example.mailroad`, versionCode 15 и versionName `15.0`, архитектуры arm64-v8a/x86_64 по проекту. Плагин декларирует INTERNET и REQUEST_INSTALL_PACKAGES в собственном манифесте; хранилище не требует внешних файловых разрешений.
+4. В Android preset включить `gradle_build/use_gradle_build=true`; сохранить ID `com.example.mailroad`, versionCode 16 и versionName `16.0`, архитектуры arm64-v8a/x86_64 по проекту. Плагин декларирует INTERNET и REQUEST_INSTALL_PACKAGES в собственном манифесте; хранилище не требует внешних файловых разрешений.
 5. JDK 17; SDK compile/target 36, minSdk 24, build-tools 36.1.0, Gradle wrapper 8.14.5, AGP 8.13.2 — настройки официального Android шаблона Godot 4.8. Java-модуль не содержит C/C++ или других native-библиотек. Для официального проекта Godot может требоваться NDK 29.0.14206865.
 6. Собрать release APK и подписать **исходным постоянным ключом v13**; ключи, пароли, SDK и промежуточные файлы не публиковать. Проверить подпись apksigner. При включении Gradle-экспорта проверить итоговый AndroidManifest и наличие классов MailRoadUpdater в DEX.
 
@@ -41,12 +41,12 @@ bash tools/mailroad_updater/build_aar.sh
 
 После подписания APK использовать генератор метаданных:
 ```sh
-python3 tools/mailroad_updater/make_release_metadata.py dist/MailRoad-v15.0.apk --build-tools "$ANDROID_HOME/build-tools/36.1.0"
+python3 tools/mailroad_updater/make_release_metadata.py dist/MailRoad-v16.0.apk --build-tools "$ANDROID_HOME/build-tools/36.1.0"
 ```
 Он проверяет пакет, versionName/Code, сертификат и APK v2, вычисляет SHA-256 и размер. К стабильному релизу прикрепляются:
-* `MailRoad-v15.0.apk` (проверенный подписанный файл)
-* `MailRoad-v15.0.json` (schema 1, packageName, tag, versionName, versionCode, apk, size, sha256, signerSha256)
-* `MailRoad-v15.0.sha256` (для ручной проверки)
+* `MailRoad-v16.0.apk` (проверенный подписанный файл)
+* `MailRoad-v16.0.json` (schema 1, packageName, tag, versionName, versionCode, apk, size, sha256, signerSha256)
+* `MailRoad-v16.0.sha256` (для ручной проверки)
 
 Проверка SHA-256 каждого файла сопоставляется также с официальным GitHub Releases API digest. Обязательно убедитесь, что оба основных файла готовы и опубликованы одновременно в стабильном релизе. Если репозиторий пуст, draft/prerelease, либо файлы неполны, игра не устанавливает ничего. Смена домена, нестандартный редирект, версия с неправильной метаинформацией и сторонняя подпись отклоняются.
 

@@ -110,7 +110,7 @@ func _run() -> void:
 		game = current_scene
 		if game.status == "dialogue":
 			await press_text(game, "Пропустить")
-		var cap := 13000
+		var cap := 14000
 		for n in cap:
 			if game.status == "dialogue":
 				await press_text(game, "Пропустить")
@@ -124,6 +124,8 @@ func _run() -> void:
 			print("Failure state: ", game.status, " x=",game.player.position.x," bag=",game.bag," delivered=",game.delivered)
 			quit(1)
 			return
+		check(absf(game._campaign_elapsed-180.0)<0.04 and game.mail_collected==16,"chapter %d exactly 180 active seconds and all 16 letters"%[chapter+1])
+		check(game.speed>=299.9 and game.speed<=300.1,"chapter %d normal 180→300 speed ramp"%[chapter+1])
 		check(gd.medals[chapter] > 0 and gd.records[chapter] > 0, "chapter %d score/medal saved" % (chapter+1))
 		check(gd.quest_medals[chapter], "chapter %d optional objective completed" % (chapter+1))
 		if chapter < 7:
@@ -142,7 +144,7 @@ func _run() -> void:
 	check(game.score > 0 and game.stamps > 0 and game.delivered > 0, "endless letters + stamps + delivery")
 	var prev: int = game.score
 	game.hearts = 1
-	for n in 450:
+	for n in 750:
 		if game.status == "failed": break
 		await wait_frames(1)
 	check(game.status == "failed", "obstacle collision ends last heart")
@@ -158,12 +160,15 @@ func _run() -> void:
 	await wait_frames(5)
 	game = current_scene
 	game.player.position.x = game._goals[0]
+	game._campaign_elapsed=45.0
 	game.bag = 3
 	game._check_gate()
 	check(game.delivered == 1, "checkpoint records first successful delivery")
+	if game.status=="dialogue": await press_text(game,"Пропустить")
 	var checkpoint_x: float = game._checkpoint.x
-	var checkpoint_score: int = game.score
+	var checkpoint_score: int = game._checkpoint.score
 	game.player.position.x = game._goals[1]
+	game._campaign_elapsed=90.0
 	game.bag = 0
 	game._check_gate()
 	check(game.status == "failed" and game.delivered == 1, "insufficient letters fails next gate, no duplicate delivery")
@@ -182,13 +187,15 @@ func _run() -> void:
 	check(game.delivered==1 and gd.run_seed == saved_seed and absf(game.player.position.x-saved_pos)<20, "resume exact seeded route from persisted checkpoint")
 	for i in 3:
 		gd.route_difficulty = i
-		check(gd.max_health() == [4,3,2][i] + (1 if gd.rank()>=4 else 0), "difficulty %d health model" % i)
+		check(gd.max_health() == [4,3,2][i], "difficulty %d health model" % i)
 	gd.difficulty = 1
 	gd.route_difficulty = 1
 	game._stop_audio()
 	game._return_to_menu()
 	await wait_frames(10)
 	# Let the real audio backend drain short SFX while fixed-FPS gameplay tests run rapidly.
+	var music := root.get_node_or_null("MusicManager")
+	if music != null and music.has_method("stop_for_exit"): music.stop_for_exit()
 	OS.delay_msec(400)
 	await wait_frames(10)
 	quit(1 if failed else 0)
@@ -200,9 +207,9 @@ func steer() -> void:
 	var duck := false
 	for obs in get_nodes_in_group("obstacles"):
 		var dx: float = obs.position.x - game.player.position.x
-		if obs.kind == 6 and dx > -42.0 and dx < 95.0:
+		if obs.kind in [6,7] and dx > -48.0 and dx < 120.0:
 			duck = true
-		elif obs.kind != 6 and dx > 0 and dx < nearest_dx:
+		elif obs.kind not in [6,7] and dx > 0 and dx < nearest_dx:
 			nearest_dx = dx
 			nearest = obs
 	game.player.set_crouch(duck,"test")

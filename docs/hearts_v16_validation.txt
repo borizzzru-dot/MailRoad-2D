@@ -1,0 +1,17 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+OK: v15 checkpoint fixture
+OK: v15 checkpoint remapped preserving seed, reward and two completed addresses
+OK: old rank bonus capped to difficulty
+OK: resumed 90s checkpoint at correct ramp speed
+OK: damage persisted immediately after checkpoint
+OK: leaving game does not regenerate hearts
+OK: reopening preserves remaining hearts
+OK: successful delivery does not refill hearts
+OK: missing letters offers retry
+OK: checkpoint retry cannot refill hearts
+OK: zero hearts requires new full route
+OK: full restart alone grants new difficulty hearts
+OK: difficulty 0 grants fixed hearts regardless of high rank
+OK: difficulty 1 grants fixed hearts regardless of high rank
+OK: difficulty 2 grants fixed hearts regardless of high rank

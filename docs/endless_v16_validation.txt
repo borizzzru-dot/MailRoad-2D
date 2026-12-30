@@ -1,0 +1,25 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+zone 1 speed=175.1225 points=0 hearts=3 letters=0
+zone 2 speed=215.022499999999 points=88 hearts=3 letters=4
+OK: pause freezes biome, weather and speed clock
+zone 3 speed=254.922499999997 points=194 hearts=3 letters=8
+zone 4 speed=294.822499999995 points=344 hearts=3 letters=14
+zone 5 speed=320.0 points=525 hearts=3 letters=21
+zone 6 speed=320.0 points=701 hearts=3 letters=27
+zone 7 speed=320.0 points=879 hearts=3 letters=34
+zone 8 speed=320.0 points=1057 hearts=3 letters=41
+zone 9 speed=320.0 points=1249 hearts=3 letters=48
+zone 10 speed=320.0 points=1427 hearts=3 letters=55
+OK: actual uninterrupted long physics run
+OK: all ten regions including countryside, mountain and coast
+OK: all five weather moods scheduled
+OK: all ten actual district textures loaded
+OK: all eight hazard types spawned
+OK: smooth progression reaches bounded 320 px/s
+OK: rare letters spaced at least two batches
+OK: endless delivers and scores
+OK: real overhead crouches passed
+OK: observed actual rain, snow and wind weather labels
+OK: rain, snow and wind transitioned to actual full visual strength
+OK: endless record saved at exit

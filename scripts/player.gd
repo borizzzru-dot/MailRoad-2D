@@ -12,7 +12,9 @@ var speed := 180.0
 var dead := false
 var _jump_held := false
 var _cut_done := false
-var _jump_touch := -1
+var _jump_buffer_remaining := 0.0
+var _jump_sources: Dictionary = {}
+const JUMP_BUFFER_SECONDS := 0.14
 var _jump_serial := 0
 var crouching := false
 var _crouch_sources: Dictionary = {}
@@ -29,6 +31,8 @@ func _ready() -> void:
 func set_crouch(pressed: bool, source: String = "button") -> void:
 	if pressed:
 		_crouch_sources[source] = true
+		# Crouch takes priority over a pending tap, never launches on release.
+		_jump_buffer_remaining=0.0
 	else:
 		_crouch_sources.erase(source)
 	_update_crouch()
@@ -47,6 +51,11 @@ func _update_crouch() -> void:
 func _physics_process(delta: float) -> void:
 	if dead:
 		return
+	if _jump_buffer_remaining>0.0:
+		_jump_buffer_remaining=maxf(0.0,_jump_buffer_remaining-delta)
+		if is_on_floor() and not crouching and _crouch_sources.is_empty() and velocity.y>=0.0:
+			_launch_jump(not _jump_sources.is_empty())
+			_jump_buffer_remaining=0.0
 	if not is_on_floor():
 		velocity.y += GRAVITY * delta
 	# Почтальонка сама бежит вперёд по миру. Физика прежняя.
@@ -68,57 +77,56 @@ func _physics_process(delta: float) -> void:
 			visual.scale.y = visual.sprite_scale
 
 func _unhandled_input(event: InputEvent) -> void:
-	if dead:
-		return
-	if event is InputEventKey and event.keycode in [KEY_DOWN, KEY_S, KEY_CTRL]:
-		set_crouch(event.pressed, "key_%d" % event.keycode)
+	# Touch and real mouse are routed exactly once by the game's _input.
+	if dead or not event is InputEventKey: return
+	if event.keycode in [KEY_DOWN,KEY_S,KEY_CTRL]:
+		set_crouch(event.pressed,"key_%d"%event.keycode)
 		get_viewport().set_input_as_handled()
-		return
-	var want_jump := false
-	if event is InputEventScreenTouch:
-		if event.pressed and not event.canceled and _jump_touch == -1 and not get_parent().blocks_jump_at(event.position):
-			_jump_touch = event.index
-			want_jump = true
-		elif event.index == _jump_touch and not event.pressed:
-			_jump_touch = -1
-			_release_jump()
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		# Touch-generated mouse events have already been handled by ScreenTouch.
-		if event.device == InputEvent.DEVICE_ID_EMULATION:
-			return
-		if event.pressed:
-			want_jump = not get_parent().blocks_jump_at(event.position)
-		else:
-			_release_jump()
-	elif event is InputEventKey and event.keycode in [KEY_SPACE, KEY_UP, KEY_W]:
+	elif event.keycode in [KEY_SPACE,KEY_UP,KEY_W]:
 		if event.pressed and not event.echo:
-			want_jump = true
+			press_jump("key_%d"%event.keycode)
 		elif not event.pressed:
-			_release_jump()
-	if want_jump:
-		request_jump()
+			release_jump("key_%d"%event.keycode)
+		get_viewport().set_input_as_handled()
 
+func press_jump(source: String) -> void:
+	if dead or not _crouch_sources.is_empty(): return
+	var was_empty:=_jump_sources.is_empty()
+	_jump_sources[source]=true
+	# A second held pointer does not start another jump.
+	if not was_empty: return
+	_jump_buffer_remaining=JUMP_BUFFER_SECONDS
+	if is_on_floor() and not crouching and velocity.y>=0.0:
+		_launch_jump(true)
+		_jump_buffer_remaining=0.0
+
+func release_jump(source: String) -> void:
+	if not _jump_sources.has(source): return
+	_jump_sources.erase(source)
+	if _jump_sources.is_empty(): _release_jump()
 
 func request_jump() -> void:
-	if dead or not is_on_floor() or crouching or not _crouch_sources.is_empty():
-		return
-	velocity.y = JUMP_VELOCITY
-	jump_sfx.play()
-	_jump_held = true
-	_cut_done = false
-	_jump_serial += 1
+	# Direct game/test requests preserve original full-jump semantics.
+	if dead or not is_on_floor() or crouching or not _crouch_sources.is_empty() or velocity.y<0.0: return
+	_launch_jump(true)
 
+func _launch_jump(held: bool) -> void:
+	velocity.y=JUMP_VELOCITY if held else JUMP_VELOCITY*JUMP_CUT
+	jump_sfx.play()
+	_jump_held=held
+	_cut_done=not held
+	_jump_serial+=1
 
 func _release_jump() -> void:
-	_jump_held = false
-	if not _cut_done and velocity.y < 0.0:
-		velocity.y *= JUMP_CUT
-		_cut_done = true
-
+	_jump_held=false
+	if not _cut_done and velocity.y<0.0:
+		velocity.y*=JUMP_CUT
+		_cut_done=true
 
 func reset_input() -> void:
-	_jump_touch = -1
-	_jump_held = false
+	_jump_sources.clear()
+	_jump_buffer_remaining=0.0
+	_release_jump()
 	_crouch_sources.clear()
 	_update_crouch()
 

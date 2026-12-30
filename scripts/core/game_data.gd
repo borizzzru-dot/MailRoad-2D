@@ -1,15 +1,19 @@
 extends Node
 ## One local save, keeping legacy v13 endless score intact.
 const SAVE_PATH := "user://save.cfg"
+const CAMPAIGN_SECONDS := 180.0
+const CAMPAIGN_START_SPEED := 180.0
+const CAMPAIGN_FINAL_SPEEDS := [270.0,300.0,330.0]
+const CAMPAIGN_GATE_SECONDS := 45.0
 const LEVELS := [
-	{"name": "Первый маршрут", "district": "Утренний квартал", "weather": "Солнечно", "length": 22600.0, "speed": 160.0, "seed": 1014, "description": "Первый день Сакуры в городской почте. Разнесите письма по четырём адресам."},
-	{"name": "Сакуровый парк", "district": "Весенний парк", "weather": "Облачно", "length": 24400.0, "speed": 176.0, "seed": 2029, "description": "Открытка с таинственным адресом приводит Сакуру в цветущий парк."},
-	{"name": "Письмо под дождём", "district": "Набережная", "weather": "Дождь", "length": 26400.0, "speed": 192.0, "seed": 3043, "description": "Дождь, ветер и долгожданная встреча у речной станции."},
-	{"name": "Вечерний вокзал", "district": "Сумерки", "weather": "Вечер", "length": 28400.0, "speed": 208.0, "seed": 4057, "description": "Последний маршрут связывает судьбы соседей и их маленькой почты."},
-	{"name":"Рыночная площадь","district":"Торговый квартал","weather":"Солнечно","length":30000.0,"speed":190.0,"description":"Приглашения к городскому празднику. Помогите пекарю и соседям."},
-	{"name":"Горный пригород","district":"Горная улица","weather":"Облачно","length":31500.0,"speed":198.0,"description":"Срочная почта врачу и жителям дальнего пригорода."},
-	{"name":"Старый порт","district":"Причалы","weather":"Дождь","length":33200.0,"speed":206.0,"description":"Привезите долгожданные письма семьям моряков."},
-	{"name":"Праздничный центр","district":"Главная площадь","weather":"Вечер","length":35000.0,"speed":215.0,"description":"Объедините восемь районов города на большом празднике."}
+	{"name": "Первый маршрут", "district": "Утренний квартал", "weather": "Солнечно", "length":43200.0,"speed":180.0, "seed": 1014, "description": "Первый день Сакуры в городской почте. Разнесите письма по четырём адресам."},
+	{"name": "Сакуровый парк", "district": "Весенний парк", "weather": "Облачно", "length":43200.0,"speed":180.0, "seed": 2029, "description": "Открытка с таинственным адресом приводит Сакуру в цветущий парк."},
+	{"name": "Письмо под дождём", "district": "Набережная", "weather": "Дождь", "length":43200.0,"speed":180.0, "seed": 3043, "description": "Дождь, ветер и долгожданная встреча у речной станции."},
+	{"name": "Вечерний вокзал", "district": "Сумерки", "weather": "Вечер", "length":43200.0,"speed":180.0, "seed": 4057, "description": "Последний маршрут связывает судьбы соседей и их маленькой почты."},
+	{"name":"Рыночная площадь","district":"Торговый квартал","weather":"Солнечно","length":43200.0,"speed":180.0,"description":"Приглашения к городскому празднику. Помогите пекарю и соседям."},
+	{"name":"Горный пригород","district":"Горная улица","weather":"Облачно","length":43200.0,"speed":180.0,"description":"Срочная почта врачу и жителям дальнего пригорода."},
+	{"name":"Старый порт","district":"Причалы","weather":"Дождь","length":43200.0,"speed":180.0,"description":"Привезите долгожданные письма семьям моряков."},
+	{"name":"Праздничный центр","district":"Главная площадь","weather":"Вечер","length":43200.0,"speed":180.0,"description":"Объедините восемь районов города на большом празднике."}
 ]
 const DIALOGUES := [
 	[["Сакура","Я Сакура. Сегодня мой первый маршрут в этом городе!"],
@@ -128,10 +132,24 @@ func load_save() -> void:
 	route_checkpoint.clear()
 	for i in LEVELS.size():
 		quest_medals[i] = bool(cfg.get_value("story","quest_%d"%i,false))
-	if int(cfg.get_value("checkpoint", "schema", 0)) == 15:
+	var checkpoint_schema := int(cfg.get_value("checkpoint", "schema", 0))
+	if checkpoint_schema in [15,16]:
 		var saved = cfg.get_value("checkpoint", "state", {})
 		if saved is Dictionary and int(saved.get("route", -1)) >= 0 and int(saved.get("route", -1)) < LEVELS.size() and int(saved.get("delivered", 0)) > 0 and int(saved.get("delivered", 0)) < 4:
-			route_checkpoint = saved
+			route_checkpoint = saved.duplicate(true)
+			var diff := clampi(int(route_checkpoint.get("difficulty",1)),0,2)
+			var saved_health := clampi(int(route_checkpoint.get("hearts", [4,3,2][diff])),0,[4,3,2][diff])
+			if saved_health == 0:
+				route_checkpoint.clear()
+			else:
+				route_checkpoint.hearts=saved_health
+				# v15 used shorter equal-distance gates and a rank health bonus.
+				# Preserve completed addresses/score/seed, map progress to the new
+				# exact 45-second checkpoints instead of using old world pixels.
+				# Both schemas use canonical new temporal checkpoints; this
+				# also bounds malformed or stale coordinates on reload.
+				route_checkpoint.elapsed=float(route_checkpoint.delivered)*CAMPAIGN_GATE_SECONDS
+				route_checkpoint.x=80.0+campaign_distance_at(route_checkpoint.elapsed,diff)
 	difficulty = clampi(int(cfg.get_value("settings", "difficulty", 1)), 0, 2)
 	effects_volume = clampf(float(cfg.get_value("settings", "effects", 0.8)), 0.0, 1.0)
 	voice_volume = clampf(float(cfg.get_value("settings", "voice", 1.0)), 0.0, 1.0)
@@ -152,7 +170,7 @@ func save_progress() -> bool:
 	cfg.set_value("progress", "xp", xp)
 	cfg.set_value("progress", "deliveries", total_deliveries)
 	cfg.set_value("progress", "stamps", total_stamps)
-	cfg.set_value("checkpoint", "schema", 15)
+	cfg.set_value("checkpoint", "schema", 16)
 	cfg.set_value("checkpoint", "state", route_checkpoint)
 	cfg.set_value("settings", "difficulty", difficulty)
 	cfg.set_value("settings", "effects", effects_volume)
@@ -212,7 +230,7 @@ func speed_multiplier() -> float:
 
 
 func max_health() -> int:
-	return [4, 3, 2][route_difficulty] + (1 if rank() >= 4 else 0)
+	return [4, 3, 2][route_difficulty]
 
 
 func apply_audio() -> void:
@@ -241,3 +259,16 @@ func store_checkpoint(state: Dictionary) -> void:
 	route_checkpoint.route = route
 	route_checkpoint.difficulty = route_difficulty
 	save_progress()
+
+
+func campaign_speed_at(seconds: float, diff: int = -1) -> float:
+	var d := route_difficulty if diff<0 else clampi(diff,0,2)
+	return lerpf(CAMPAIGN_START_SPEED,CAMPAIGN_FINAL_SPEEDS[d],clampf(seconds/CAMPAIGN_SECONDS,0.0,1.0))
+
+func campaign_distance_at(seconds: float, diff: int = -1) -> float:
+	var d := route_difficulty if diff<0 else clampi(diff,0,2)
+	var t := clampf(seconds,0.0,CAMPAIGN_SECONDS)
+	return CAMPAIGN_START_SPEED*t + (float(CAMPAIGN_FINAL_SPEEDS[d])-CAMPAIGN_START_SPEED)*t*t/(2.0*CAMPAIGN_SECONDS)
+
+func campaign_length(diff: int = -1) -> float:
+	return campaign_distance_at(CAMPAIGN_SECONDS,diff)
