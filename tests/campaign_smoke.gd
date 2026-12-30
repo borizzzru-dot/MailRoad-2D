@@ -39,9 +39,9 @@ func _run() -> void:
 	gd = root.get_node("GameData")
 	# This smoke is run with separate XDG_DATA_HOME. It deliberately verifies persistence.
 	gd.unlocked = 0
-	gd.records = [0,0,0,0,0,0,0,0] as Array[int]
-	gd.medals = [0,0,0,0,0,0,0,0] as Array[int]
-	gd.quest_medals = [false,false,false,false,false,false,false,false] as Array[bool]
+	gd.records = [0,0,0,0,0,0,0,0,0,0] as Array[int]
+	gd.medals = [0,0,0,0,0,0,0,0,0,0] as Array[int]
+	gd.quest_medals = [false,false,false,false,false,false,false,false,false,false] as Array[bool]
 	gd.difficulty = 1
 	gd.route_difficulty = 1
 	gd.xp = 0
@@ -152,8 +152,8 @@ func _run() -> void:
 	check(await press_text(game, "Главное меню"), "failed screen returns menu")
 	await wait_frames(4)
 	gd.load_save()
-	check(gd.unlocked == 7 and gd.medals[7] > 0 and gd.endless_best >= prev, "save restores progression, medals, endless record")
-	check(gd.total_deliveries >= 32 and gd.xp > 2000 and gd.rank() >= 4, "experience, route progress and rank rewards retained")
+	check(gd.unlocked == 9 and gd.medals[9] > 0 and gd.endless_best >= prev, "save restores progression, medals, endless record")
+	check(gd.total_deliveries >= 40 and gd.xp > 2000 and gd.rank() >= 4, "experience, route progress and rank rewards retained")
 	# A deliberately missed gate must fail without recording completion and permit retry.
 	gd.configure_run("story", 0, true)
 	change_scene_to_file("res://scenes/main.tscn")

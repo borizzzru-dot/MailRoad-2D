@@ -18,7 +18,7 @@ func _run() -> void:
 	assert(cfg.save("user://save.cfg")==OK)
 	var gd := root.get_node("GameData")
 	gd.load_save()
-	assert(gd.unlocked==4 and gd.records == [100,101,102,103,0,0,0,0] and gd.medals == [3,3,3,3,0,0,0,0])
+	assert(gd.unlocked==4 and gd.records == [100,101,102,103,0,0,0,0,0,0] and gd.medals == [3,3,3,3,0,0,0,0,0,0])
 	assert(gd.endless_best==987 and gd.total_deliveries==12 and gd.xp==600)
 	assert(gd.difficulty==2 and absf(gd.effects_volume-0.35)<0.001 and absf(gd.voice_volume-0.6)<0.001 and gd.reduced_motion and not gd.subtitles)
 	assert(gd.save_progress())
