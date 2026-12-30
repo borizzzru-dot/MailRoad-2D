@@ -1,0 +1,79 @@
+name: Independent source gameplay checks on Mail Road v17.0
+on:
+  push:
+    branches: [qa/public-mailroad-v17-final-20261231]
+    paths: ['.github/workflows/qa-source-v17.yml']
+permissions:
+  contents: read
+jobs:
+  game:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned Godot editor
+        shell: bash
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o editor.zip
+          echo 'df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  editor.zip' | sha256sum -c -
+          unzip -q editor.zip
+          install -m 755 Godot_v4.8-stable_linux.x86_64 godot
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Импорт проекта и тесты
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/mailroad-test-data"
+          mkdir -p "$XDG_DATA_HOME"
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y ffmpeg)
+          python3 tools/voice/verify_menu_voice_pack.py
+          python3 tools/voice/verify_voice_pack.py
+          if python3 -c "import PIL" 2>/dev/null; then python3 tools/add_developer_signs_v16.py --verify; else sudo apt-get update -qq && sudo apt-get install -y python3-pil && /usr/bin/python3 tools/add_developer_signs_v16.py --verify; fi
+          godot --version
+          timeout 120s godot --headless --editor --import --quit
+          timeout 300s godot --headless --script tests/layout_v15_smoke.gd
+          mkdir -p "$RUNNER_TEMP/mailroad-migration-data" "$RUNNER_TEMP/mailroad-crouch-data" "$RUNNER_TEMP/mailroad-endless-data"
+          XDG_DATA_HOME="$RUNNER_TEMP/mailroad-migration-data" timeout 300s godot --headless --script tests/save_migration_v15_smoke.gd
+          XDG_DATA_HOME="$RUNNER_TEMP/mailroad-crouch-data" timeout 300s godot --headless --fixed-fps 60 --script tests/crouch_v15_smoke.gd
+          XDG_DATA_HOME="$RUNNER_TEMP/mailroad-endless-data" timeout 300s godot --headless --fixed-fps 60 --script tests/endless_v15_smoke.gd
+          mkdir -p "$RUNNER_TEMP/mailroad-endless-speed-data"
+          XDG_DATA_HOME="$RUNNER_TEMP/mailroad-endless-speed-data" timeout 300s godot --headless --fixed-fps 60 --script tests/endless_v17_speed_smoke.gd
+          if [ -f tests/campaign_smoke.gd ]; then timeout 300s godot --headless --fixed-fps 60 --script tests/campaign_smoke.gd; fi
+          timeout 300s godot --headless --script tests/updater_panel_smoke.gd
+          timeout 300s godot --headless --script tests/v15_asset_smoke.gd
+          mkdir -p "$RUNNER_TEMP/mailroad-menu-data" "$RUNNER_TEMP/mailroad-music-data" "$RUNNER_TEMP/mailroad-hawk-data" "$RUNNER_TEMP/mailroad-timing-data" "$RUNNER_TEMP/mailroad-hearts-data" "$RUNNER_TEMP/mailroad-crossfade-data" "$RUNNER_TEMP/mailroad-input-data"
+          XDG_DATA_HOME="$RUNNER_TEMP/mailroad-menu-data" timeout 300s godot --headless --script tests/menu_v16_smoke.gd
+          mkdir -p "$RUNNER_TEMP/mailroad-voice-v17-data"
+          XDG_DATA_HOME="$RUNNER_TEMP/mailroad-voice-v17-data" timeout 300s godot --headless --script tests/voice_reactions_v17_smoke.gd
+          XDG_DATA_HOME="$RUNNER_TEMP/mailroad-music-data" timeout 300s godot --headless --script tests/music_manager_smoke.gd
+          XDG_DATA_HOME="$RUNNER_TEMP/mailroad-hawk-data" timeout 300s godot --headless --fixed-fps 60 --script tests/hawk_v16_smoke.gd
+          XDG_DATA_HOME="$RUNNER_TEMP/mailroad-timing-data" timeout 300s godot --headless --fixed-fps 60 --script tests/campaign_v16_timing_smoke.gd
+          XDG_DATA_HOME="$RUNNER_TEMP/mailroad-hearts-data" timeout 300s godot --headless --fixed-fps 60 --script tests/hearts_v16_smoke.gd
+          XDG_DATA_HOME="$RUNNER_TEMP/mailroad-crossfade-data" timeout 300s godot --headless --fixed-fps 60 --script tests/endless_crossfade_v16_smoke.gd
+          timeout 300s godot --headless --script tests/city_visual_smoke.gd
+          mkdir -p "$RUNNER_TEMP/mailroad-russian-cities-data"
+          XDG_DATA_HOME="$RUNNER_TEMP/mailroad-russian-cities-data" timeout 300s godot --headless --fixed-fps 60 --script tests/russian_cities_v17_smoke.gd
+          timeout 300s godot --headless --fixed-fps 60 --script tests/endless_weather_smoke.gd
+          if [ -f tests/sakura_v15_smoke.gd ]; then timeout 300s godot --headless --script tests/sakura_v15_smoke.gd; fi
+      - name: Проверка рендера десяти маршрутов на Mesa
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/mailroad-visual-data"
+          mkdir -p "$XDG_DATA_HOME"
+          if ! command -v xvfb-run >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y xvfb xauth; fi
+          export LIBGL_ALWAYS_SOFTWARE=1
+          timeout 300s xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --script tests/city_visual_smoke.gd
+          if [ -f tests/visual_smoke.gd ]; then timeout 300s xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --script tests/visual_smoke.gd; fi
+          timeout 300s xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --script tests/endless_visual_v15_smoke.gd
+          timeout 300s xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --script tests/endless_crossfade_v16_smoke.gd
+          timeout 300s xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --script tests/input_v16_visual_smoke.gd
+          MAILROAD_CAPTURE_DIR="$XDG_DATA_HOME/godot/app_userdata/Mail Road/mailroad_menu_screens" timeout 300s xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --script tests/menu_v16_smoke.gd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MailRoad-v17-visual-checks
+          path: ${{ runner.temp }}/mailroad-visual-data/godot/app_userdata/Mail Road/mailroad*screen*
+          if-no-files-found: error
