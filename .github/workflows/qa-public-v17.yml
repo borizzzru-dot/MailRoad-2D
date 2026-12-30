@@ -1,0 +1,89 @@
+name: Independent QA of published Mail Road Android 17.0
+on:
+  push:
+    branches: [qa/public-mailroad-v17-final-20261231]
+    paths: ['.github/workflows/qa-public-v17.yml']
+permissions:
+  contents: read
+jobs:
+  verify-and-play:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 35, 36]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download the exact public release, not a rebuilt or debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p candidate build/android-smoke
+          base=https://github.com/borizzzru-dot/MailRoad-2D/releases/download/v17.0/MailRoad-v17.0
+          for ext in apk json sha256; do curl -fsSL --retry 3 --retry-all-errors --max-time 120 "$base.$ext" -o "candidate/MailRoad-v17.0.$ext"; done
+          curl -fsSL --retry 3 --max-time 120 https://github.com/borizzzru-dot/MailRoad-2D/releases/download/v16.0/MailRoad-v16.0.apk -o candidate/previous-v16.apk
+          echo '20629de27c29d035b950fc1fc87a2a904f096687c988b9183f2b5e56fe08a192  candidate/previous-v16.apk' | sha256sum -c -
+          (cd candidate && sha256sum -c MailRoad-v17.0.sha256)
+          curl -fsSL --retry 3 https://api.github.com/repos/borizzzru-dot/MailRoad-2D/releases/tags/v17.0 -o candidate/release.json
+          curl -fsSL --retry 3 https://api.github.com/repos/borizzzru-dot/MailRoad-2D/commits/v17.0 -o candidate/tag.json
+          curl -fsSL --retry 3 'https://api.github.com/repos/borizzzru-dot/MailRoad-2D/releases?per_page=100' -o candidate/releases.json
+          python3 - <<'PY'
+          import json,pathlib,hashlib,re
+          d=pathlib.Path('candidate')
+          metadata=json.loads((d/'MailRoad-v17.0.json').read_text())
+          release=json.loads((d/'release.json').read_text())
+          assert json.loads((d/'tag.json').read_text())['sha']=='f9ef9a292af4b9110f0eb5299a09e8c027044a26'
+          assert not release['draft'] and not release['prerelease'] and release['tag_name']=='v17.0'
+          assert metadata['schema']==1 and metadata['packageName']=='com.example.mailroad'
+          assert metadata['tag']=='v17.0' and metadata['apk']=='MailRoad-v17.0.apk'
+          assert metadata['versionName']=='17.0' and metadata['versionCode']==17
+          assert metadata['signerSha256']=='6e925fc6a2a2ffe8c18d6902eeb49fe9fece017ac239442ec4604aef858d6036'
+          for name in ('MailRoad-v17.0.apk','MailRoad-v17.0.json','MailRoad-v17.0.sha256'):
+              asset=next(a for a in release['assets'] if a['name']==name)
+              assert asset['browser_download_url']==f'https://github.com/borizzzru-dot/MailRoad-2D/releases/download/v17.0/{name}'
+              data=(d/name).read_bytes(); digest=hashlib.sha256(data).hexdigest()
+              assert asset['size']==len(data)
+              if asset.get('digest'): assert asset['digest']=='sha256:'+digest
+              if name.endswith('.apk'): assert metadata['size']==len(data) and metadata['sha256']==digest
+          versions=[tuple(map(int,x['tag_name'][1:].split('.'))) for x in json.loads((d/'releases.json').read_text()) if not x['draft'] and not x['prerelease'] and re.fullmatch(r'v\d+\.\d+',x['tag_name'])]
+          assert max(versions)==(17,0)
+          print('PUBLIC_MAILROAD_VERIFIED',metadata)
+          PY
+      - name: Verify package, stable signer and 16 KiB alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$ANDROID_HOME/build-tools/36.1.0"
+          test -x "$t/apksigner" || sdkmanager 'build-tools;36.1.0'
+          for apk in candidate/MailRoad-v17.0.apk candidate/previous-v16.apk; do
+            "$t/apksigner" verify --print-certs "$apk" | grep -F 'Signer #1 certificate SHA-256 digest: 6e925fc6a2a2ffe8c18d6902eeb49fe9fece017ac239442ec4604aef858d6036'
+          done
+          apk=candidate/MailRoad-v17.0.apk
+          "$t/zipalign" -c -P 16 4 "$apk"
+          "$t/aapt" dump badging "$apk" | tee build/android-smoke/badging.txt
+          grep -F "package: name='com.example.mailroad' versionCode='17' versionName='17.0'" build/android-smoke/badging.txt
+          unzip -tq "$apk"
+      - name: Enable KVM on isolated runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Actual launch, Russian dialogues, jump/crouch, pause/resume, update check and in-place v16 upgrade
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: python3 tools/android_release_smoke.py candidate/MailRoad-v17.0.apk candidate/previous-v16.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mailroad-public-v17-api${{ matrix.api }}
+          path: build/android-smoke
+          if-no-files-found: warn
