@@ -1,0 +1,3 @@
+-keep class com.example.mailroad.update.MailRoadUpdater { *; }
+-keep class com.example.mailroad.update.UpdateFileProvider { *; }
+-keepattributes RuntimeVisibleAnnotations

@@ -1,0 +1,71 @@
+{
+  "cell_width": 256,
+  "cell_height": 256,
+  "columns": 8,
+  "rows": 4,
+  "pivot_pixels": {
+    "x": 128,
+    "y": 240
+  },
+  "pixel_filter": "nearest",
+  "right_original_frames": 32,
+  "left_mirrored_frames": 32,
+  "animations": {
+    "idle": {
+      "count": 8,
+      "start": 0,
+      "end_inclusive": 7,
+      "durations_ms": [
+        180,
+        180,
+        180,
+        180,
+        180,
+        180,
+        180,
+        180
+      ],
+      "loop": true
+    },
+    "run": {
+      "count": 16,
+      "start": 8,
+      "end_inclusive": 23,
+      "durations_ms": [
+        65,
+        65,
+        65,
+        65,
+        65,
+        65,
+        65,
+        65,
+        65,
+        65,
+        65,
+        65,
+        65,
+        65,
+        65,
+        65
+      ],
+      "loop": true
+    },
+    "jump": {
+      "count": 8,
+      "start": 24,
+      "end_inclusive": 31,
+      "durations_ms": [
+        90,
+        90,
+        65,
+        70,
+        110,
+        70,
+        100,
+        120
+      ],
+      "loop": false
+    }
+  }
+}

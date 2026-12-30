@@ -1,0 +1,12 @@
+.godot/
+.export/
+android/build/
+build/
+.test-*/
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p12
+*.log
+local.properties

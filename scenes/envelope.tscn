@@ -1,0 +1,17 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/envelope.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/mail.png" id="2"]
+
+[sub_resource type="RectangleShape2D" id="e_shape"]
+size = Vector2(10, 8)
+
+[node name="Envelope" type="Area2D"]
+process_mode = 1
+script = ExtResource("1")
+
+[node name="Visual" type="Sprite2D" parent="."]
+texture = ExtResource("2")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("e_shape")

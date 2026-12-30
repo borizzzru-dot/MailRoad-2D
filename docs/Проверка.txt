@@ -1,0 +1,11 @@
+Проверка Mail Road 14.0 — Godot 4.8 stable
+Команды в чистом отдельном профиле XDG (не запускайте тесты с настоящими сохранениями игрока):
+  godot --headless --editor --path . --import --quit
+  godot --headless --path . --fixed-fps 60 --script tests/campaign_smoke.gd
+  godot --headless --path . --script tests/exit_smoke.gd
+  godot --headless --path . --script tests/updater_panel_smoke.gd
+  godot --path . --resolution 960x540 --audio-driver Dummy --rendering-method gl_compatibility --script tests/visual_smoke.gd
+
+Проверены фактические физика сбора, прыжок, коллизии, все маршруты и 12 доставок, контрольные точки и повтор после недобора писем, сохранение/восстановление медалей/рекорда, бесконечный режим, настройки, пауза/продолжение, запуск русской озвучки во время паузы диалога, интерфейс обновлений на настольной ОС, выход.
+Графическая проверка на Mesa llvmpipe, Xorg; реальные события InputEventScreenTouch для входа в настройки, обновления, выбора маршрута, пропуска реплики, прыжка, паузы и продолжения.
+Модуль обновления устанавливает APK только на Android; фактическая подпись/Android и обновление проверяются отдельно при релизе. 

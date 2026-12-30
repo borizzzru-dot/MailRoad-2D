@@ -1,0 +1,17 @@
+plugins { id 'com.android.library' version '8.13.2' }
+android {
+    namespace 'com.example.mailroad.update'
+    compileSdk 36
+    buildToolsVersion '36.1.0'
+    defaultConfig {
+        minSdk 24
+        consumerProguardFiles 'proguard-rules.pro'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+def godotClasses = System.getenv('GODOT_CLASSES_JAR')
+if (!godotClasses) throw new GradleException('Set GODOT_CLASSES_JAR to classes.jar from the official Godot 4.8 stable Android AAR')
+dependencies { compileOnly files(godotClasses) }

@@ -1,0 +1,33 @@
+PASS new stable release and metadata
+PASS already current
+PASS older release refused as update
+PASS reject draft
+PASS reject prerelease
+PASS reject string boolean
+PASS reject arbitrary tag
+PASS reject tag traversal
+PASS reject duplicate asset
+PASS reject missing APK
+PASS reject missing metadata
+PASS reject unknown URL
+PASS reject HTTP URL
+PASS reject digest absent
+PASS reject digest invalid
+PASS reject APK too large
+PASS reject empty APK
+PASS reject fractional number
+PASS reject asset not uploaded
+PASS reject wrong schema
+PASS reject wrong package
+PASS reject wrong tag
+PASS reject wrong versionName
+PASS reject wrong code
+PASS reject numeric string code
+PASS reject wrong size
+PASS reject wrong APK name
+PASS reject wrong digest
+PASS reject wrong signing pin
+PASS GitHub release CDN
+PASS GitHub objects CDN
+PASS reject insecure redirects
+PASS 32 policy tests
