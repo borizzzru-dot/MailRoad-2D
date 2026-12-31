@@ -31,14 +31,14 @@ def curve(p):
 def loop(values):
     return curve([(i/8,*v) for i,v in enumerate(values+[values[0]])])
 joints=loop([
- (68,-7,.06, 2.97,1.70, -6,-54),
- (36,10,-.26, 2.82,1.34,-4,-54),
- (21,-17,.01, 2.22,.77,5,-54),
+ (46,-6,.06, 2.97,1.70, -6,-54),
+ (32,8,-.26, 2.82,1.34,-4,-54),
+ (18,-17,.01, 2.22,.77,5,-54),
  (-17,-34,.83, .93,-.46,16,-54),
  (-23,-83,1.63, .57,-1.22,18,-55),
  (-11,-112,1.93, .98,-.67,13,-54),
- (29,-87,1.48, 1.61,.62,9,-54),
- (49,-65,1.15, 2.55,.96,-4,-54)])
+ (23,-87,1.48, 1.61,.62,9,-54),
+ (37,-61,1.15, 2.55,.96,-4,-54)])
 spring=loop([(138, .245),(145,.232),(152,.167),(144,.16)]*2)
 def lerp(a,b,t):return a+(b-a)*t
 def add(a,b):return (a[0]+b[0],a[1]+b[1])
@@ -103,8 +103,16 @@ def leg(t,near,hip):
 def arm(t,near,base):
     # Opposite the stepping leg. Wrists follow the elbow with a small lag.
     a,b=joints(t)[3:5]
-    elbow=at(base,a,32)
-    hand=at(elbow,b,31)
+    # Scale hand excursion about a relaxed resting pose. Refit both
+    # bones to the new wrist, so the sleeves stay the same length.
+    dx,dy=at(at((0,0),a,32),b,31)
+    dx,dy=lerp(19,dx,.75),lerp(33,dy,.75)
+    hand=add(base,(dx,dy))
+    r=hypot(dx,dy)
+    along=(32**2-31**2+r**2)/(2*r)
+    bend=sqrt(max(0.0,32**2-along**2))
+    elbow=point(base,hand,along/r,bend)
+    b=atan2(hand[1]-elbow[1],hand[0]-elbow[0])
     linec='#0a1b36'; dark='#102844' if near else '#101d37'
     blue='#23517b' if near else '#183653'
     lit='#43769b' if near else '#244b69'
@@ -137,8 +145,11 @@ def frame(i):
     def tr(x,y):return hx+x-y*spring(t)[1],hy+y
     def shape(pts,c,edge=None,w=1):poly([tr(*p) for p in pts],c,edge,w)
     def path(pts,c,w=1):line([tr(*p) for p in pts],c,w)
-    shoulder=add((hx,hy),joints(t)[5:7])
-    arm((t+.5)%1,False,add((hx,hy),joints((t+.5)%1)[5:7]))
+    def shoulder_pos(u):
+        sx,sy=joints(u)[5:7]
+        return hx+lerp(6,sx,.75),hy+sy
+    shoulder=shoulder_pos(t)
+    arm((t+.5)%1,False,shoulder_pos((t+.5)%1))
     leg((t+.5)%1,False,(hx+2,hy))
     leg(t,True,(hx-1,hy))
     # Pleated skirt follows the pelvis, lifted at the back in flight.
