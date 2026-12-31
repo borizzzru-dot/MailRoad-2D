@@ -24,7 +24,7 @@ func _draw() -> void:
 		var offset := roundf(rise(x+phase+2.0))
 		if offset >= 0.0: continue
 		var y := 240.0+offset
-		var u := fposmod(x,480.0)
+		var u := fposmod(x-4.0*roundf((runner.position.x-80.0)*0.5625/4.0),480.0)
 		draw_rect(Rect2(x,y+10,4,260-y),Color("#594558"))
 		draw_texture_rect_region(ground.texture,Rect2(x,y,4,26),Rect2(u,0,4,26),ground.modulate * ground.self_modulate)
 		draw_rect(Rect2(x,y,4,1), Color("#ffe2aa"))

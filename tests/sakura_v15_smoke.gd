@@ -50,7 +50,7 @@ func _run() -> void:
 	check(all_within_pivot, "every painted frame has visible art within its cell and feet pivot")
 	check(crouch_fits, "every crouch pose is at most 105 pixels tall with aligned feet")
 	var visited: Dictionary = {}
-	for i in 120:
+	for i in 240:
 		sprite.advance_ground(0.016667,180.0)
 		visited[sprite.frame_index] = true
 	check(sprite.animation == "run" and visited.size() == 48, "48 running poses observed at 60Hz")
@@ -58,7 +58,7 @@ func _run() -> void:
 	sprite.advance_ground(0.016667,-180.0)
 	check(not sprite.facing_right and sprite.flip_h, "left uses same atlas mirrored")
 	visited.clear()
-	for i in 120:
+	for i in 240:
 		sprite.advance_ground(0.016667,0.0)
 		visited[sprite.frame_index] = true
 	check(sprite.animation == "idle" and visited.size() == 16, "16 breathing / idle poses")
@@ -71,7 +71,7 @@ func _run() -> void:
 	sprite.show_crouch(0.0,140)
 	check(sprite.animation == "crouch" and sprite.frame_index == 0, "barrier crouch lowers on same tick")
 	visited.clear()
-	for i in 120:
+	for i in 240:
 		sprite.show_crouch(0.016667,140)
 		visited[sprite.frame_index] = true
 	check(visited.size() == 16, "16 crouch gait poses observed")

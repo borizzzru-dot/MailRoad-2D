@@ -40,7 +40,7 @@ static func install(main: Node, reduced: bool) -> void:
 		var band := ParallaxLayer.new()
 		band.name = "LanternLayer"
 		band.motion_mirroring = Vector2(960,0)
-		band.motion_scale = Vector2(0.5,1) # integral 100 repeats per endless rebase
+		band.motion_scale = Vector2(0.375,1) # integral 75 repeats per endless rebase
 		background.add_child(band)
 		background.move_child(band,background.get_node("GroundLayer").get_index())
 		var walk := Street.new()

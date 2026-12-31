@@ -64,6 +64,7 @@ func _physics_process(delta: float) -> void:
 	var was_crouching := crouching
 	position.x += speed * delta
 	move_and_slide()
+	queue_redraw()
 	_update_crouch()
 	physics_advanced.emit(previous_position,position,was_crouching)
 	if dead: return
@@ -141,3 +142,13 @@ func die() -> void:
 		return
 	dead = true
 	died.emit()
+
+# Lightweight contact shadow; it remains on the road during flight.
+func _draw() -> void:
+	var floor_y:=240.0
+	var level:=get_parent()
+	if level and level.has_method("_rise"): floor_y+=level._rise(position.x)
+	var off:=floor_y-position.y
+	var width:=clampf(11.5-maxf(0.0,off-18.0)*0.091,5.0,11.5)
+	draw_rect(Rect2(2-width,off-1,width*2,2),Color(0.15,0.105,0.24,0.23))
+	draw_rect(Rect2(2-width*0.68,off-1,width*1.36,1),Color(0.10,0.08,0.18,0.22))

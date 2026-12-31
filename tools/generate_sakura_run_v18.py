@@ -1,143 +1,203 @@
-#!/usr/bin/env python3
-"""Contact-driven run cycle: articulated legs plus original painted upper body.
-The source sprite is preserved; this is a separate 48-frame atlas.
-Run from any directory with Pillow, NumPy and SciPy installed.
+"""Run-cycle renderer. All channels share one cyclic gait phase.
+The face, cap and trailing hair use the original in-game atlas as an
+attachment. Body, cloth, leather, limbs and shoes are drawn from joint
+locations at each sample. Rebuild: python3 tools/generate_sakura_run_v18.py
+Requires Pillow, numpy, scipy. Does not change the source character atlas.
 """
+from math import sin,cos,pi,hypot,atan2,sqrt
 from pathlib import Path
-from math import *
-from PIL import Image, ImageDraw
+from PIL import Image,ImageDraw
 import numpy as np
-from scipy.ndimage import label
+from scipy.interpolate import CubicSpline
 ROOT=Path(__file__).resolve().parents[1]
-CELL=256
-N=48
 A=ROOT/'assets/sakura'
-src=Image.open(A/'sakura_right.png').convert('RGBA')
-# Painted upper-body silhouettes include the cap, face, hair, uniform, arms and bag.
-# The lower edges follow the skirt in the original art, replacing only the legs.
-# y coordinates for each sprite key, measured on the original 256px cell.
-keys=[]
-hem=[161,161,156,155,158,161,160,164,163,161,160,160,163,164,165,165]
-for j in range(16):
- i=j+8
- im=src.crop((i%8*CELL,i//8*CELL,(i%8+1)*CELL,(i//8+1)*CELL))
- ar=np.array(im)
- ar[hem[j]+5:,:,:]=0
- # bottom segment follows the skirt silhouette; cut out any remaining skin pixels
- rgb=ar[:,:,:3].astype(int)
- warm=(rgb[:,:,0]>rgb[:,:,2]+30)&(rgb[:,:,1]>100)&(rgb[:,:,0]>160)
- ar[(np.arange(CELL)[:,None]>=hem[j]-5)&(warm | ((rgb[:,:,0]>125)&(rgb[:,:,0]>rgb[:,:,2]+6)))]=0
- labels,n=label(ar[:,:,3]>100)
- counts=np.bincount(labels.ravel()); counts[0]=0
- ar[labels!=counts.argmax()]=0
- keys.append(Image.fromarray(ar))
-def mix(a,b,t):return a+(b-a)*t
-def smooth(x):return x*x*(3-2*x)
-def lerp_points(points,t):
- k=min(int(t*(len(points)-1)),len(points)-2)
- f=smooth(t*(len(points)-1)-k)
- return tuple(mix(a,b,f) for a,b in zip(points[k],points[k+1]))
-def foot(t):
- # Stance: fixed height and uniform backward velocity in body space.
- # Swing: heel folds back, then knee leads forwards into next strike.
- if t<.43:
-  u=t/.43
-  return 37-73*u,231, mix(-.15,.40,u)
- u=(t-.43)/.57
- return lerp_points([(-36,231,.4),(-39,204,1.12),(-15,184,1.0),(34,193,-.15),(37,231,-.15)],u)
-def add(a,b):return a[0]+b[0],a[1]+b[1]
-def mul(a,s):return a[0]*s,a[1]*s
-def point(a,b,t):return add(a,mul((b[0]-a[0],b[1]-a[1]),t))
-def strip(draw,a,b,wa,wb,c,edge,light):
- vx=b[0]-a[0];vy=b[1]-a[1];L=max(1,hypot(vx,vy)); n=(-vy/L,vx/L)
- p=lambda o,w:add(o,mul(n,w))
- draw.polygon([p(a,wa),p(b,wb),p(b,-wb),p(a,-wa)],fill=c,outline=edge,width=2)
- aa=point(a,b,.08);bb=point(a,b,.9)
- draw.polygon([p(aa,-wa*.65),p(bb,-wb*.65),p(bb,-wb*.15),p(aa,-wa*.15)],fill=light)
-def leg(out,t,hip,near):
- d=ImageDraw.Draw(out)
- ox,fy,rot=foot(t)
- shap=[(-7,-6),(1,-7),(7,-1),(16,1),(18,5),(15,9),(-6,8),(-9,4)]
- co,si=cos(rot),sin(rot)
- sole=max(p[0]*si+p[1]*co for p in shap)
- ankle=(128+ox,239-sole if t<.43 else min(fy-2,239-sole))
- dx=ankle[0]-hip[0];dy=ankle[1]-hip[1]
- L=min(hypot(dx,dy),80.0)
- # Two bone analytic IK. Knees point forwards; lengths do not change.
- q=(dx/max(.01,hypot(dx,dy)),dy/max(.01,hypot(dx,dy)))
- l1=45;l2=43
- h=sqrt(max(0,l1*l1-((l1*l1-l2*l2+L*L)/(2*L))**2))
- along=(l1*l1-l2*l2+L*L)/(2*L)
- knee=add(add(hip,mul(q,along)),mul((q[1],-q[0]),h))
- edge='#8e5353' if near else '#654f60'
- skin='#edaf93' if near else '#c18e80'
- shine='#ffddc3' if near else '#e4b0a0'
- sock='#e6e9f4' if near else '#a7aec2'
- socklight='#fff9ff' if near else '#d3d9e6'
- # Rounded contours, no mechanical-looking knee seams. Sample spline
- # outlines from anatomical cross-sections (thigh, patella, calf, ankle).
- def normal(a,b):
-  dx=b[0]-a[0];dy=b[1]-a[1];l=hypot(dx,dy)
-  return (-dy/l,dx/l)
- def ribbon(sections,color,outline):
-  sides=[]
-  for sign in [-1,1]:
-   pts=[add(p,mul(n,sign*w)) for p,n,w in sections]
-   curve=[]
-   for i in range(len(pts)-1):
-    p0=pts[max(0,i-1)];p1=pts[i];p2=pts[i+1];p3=pts[min(len(pts)-1,i+2)]
-    for k in range(9):
-     u=k/9
-     curve.append(tuple(.5*((2*b)+(-a+c)*u+(2*a-5*b+4*c-e)*u*u+(-a+3*b-3*c+e)*u*u*u) for a,b,c,e in zip(p0,p1,p2,p3)))
-   sides.append(curve+[pts[-1]])
-  d.polygon(sides[0]+sides[1][::-1],fill=color,outline=outline,width=1)
- n1=normal(hip,knee);n2=normal(knee,ankle)
- nm=((n1[0]+n2[0])*.5,(n1[1]+n2[1])*.5)
- mid=point(knee,ankle,.19)
- sections=[(hip,n1,10),(point(hip,knee,.25),n1,10.5),(point(hip,knee,.7),n1,8.6),(knee,nm,8.2),(mid,n2,7.4),(point(knee,ankle,.48),n2,8.0),(point(knee,ankle,.82),n2,5.3),(ankle,n2,4.8)]
- ribbon(sections,skin,edge)
- ribbon([(add(p,mul(n,-w*.4)),n,w*.48) for p,n,w in sections[1:5]],"#f3c1a6" if near else "#d0a298","#f3c1a6" if near else "#d0a298")
- ribbon([(add(p,mul(n,-w*.49)),n,w*.32) for p,n,w in sections[1:5]],shine,shine)
- ribbon(sections[4:],sock,'#858698')
- ribbon([(add(p,mul(n,-w*.35)),n,w*.48) for p,n,w in sections[4:]],socklight,socklight)
- # Shoe geometry rotates about ankle; intentional pivot, not stretched pixels.
- co,si=cos(rot),sin(rot)
- shap=[(-7,-6),(1,-7),(7,-1),(16,1),(18,5),(15,9),(-6,8),(-9,4)]
- drop=max(ankle[1]+p[0]*si+p[1]*co for p in shap)-239 if t<.43 else 0
- def sp(p):return (ankle[0]+p[0]*co-p[1]*si,ankle[1]+p[0]*si+p[1]*co-drop)
- d.polygon([sp(p) for p in shap],fill='#292835' if near else '#242733',outline='#151821',width=2)
- d.line([sp(p) for p in [(-6,5),(5,6),(16,5)]],fill='#4d4c58',width=2)
- d.line([sp(p) for p in [(-3,-4),(2,-4),(6,0)]],fill='#77727a',width=2)
-# Keep the painted head and upper body together; this prevents neck seams.
-# The original upper-body pose sequence supplies authored arm, bag and hair
-# motion. The independent 48-frame articulated gait supplies leg motion.
-def upper(phase):
- j=round(phase*16)%16
- return keys[j]
-
+N=48
+S=3
+TAU=pi*2
+HIP=121
+# Reference run atlas, row 2, cell 8. A single recognizable face and
+# cap throughout, instead of changing the painted character every 3 frames.
+src=Image.open(A/'sakura_right.png').convert("RGBA")
+crown=src.crop((1792+56,256+30,1792+164,256+96))
+def curve(p):
+    a=np.array(p)
+    return CubicSpline(a[:,0],a[:,1:],bc_type='periodic')
+# Side-view relaxed running, keyed by the passing leg rather than
+# extending the lower leg towards a distant target. Each tuple is:
+# phase, knee angle from vertical (degrees), ankle X, ankle height, shoe pitch.
+# At maximum recovery the heel stays well below the bag. At mid-swing
+# the shin trails the knee. The ball of the foot rolls off after stance.
+CONTACT=.295
+foot_path=curve([
+    (0, 29, 19,230,-.08),
+    (.07, 27, 4,230,.015),
+    (.15,18,-13,230,.13),
+    (.23,1,-30,224,.39),
+    (CONTACT,-14,-44,220,.72),
+    (.365,-26,-58,209,1.02),
+    (.434,-29,-64,194,1.24),
+    (.495,-23,-60,184,1.30),
+    (.565,-10,-51,184,1.26),
+    (.63,5,-39,192,1.06),
+    (.705,22,-23,203,.76),
+    (.773,35,0,211,.52),
+    (.83,39,20,216,.25),
+    (.89,37,33,219,-.04),
+    (.945,33,30,224,-.15),
+    (1,29,19,230,-.08)])
+def lerp(a,b,t):return a+(b-a)*t
+def add(a,b):return (a[0]+b[0],a[1]+b[1])
+def at(a,angle,r):return (a[0]+r*cos(angle),a[1]+r*sin(angle))
+def point(a,b,u,v=0):
+    dx,dy=b[0]-a[0],b[1]-a[1];L=max(.01,hypot(dx,dy))
+    return a[0]+dx*u-dy*v/L,a[1]+dy*u+dx*v/L
+def scaled(p):return tuple(round(k*S) for k in p)
+def poly(pts,col,stroke=None,w=1):
+    pts=list(map(scaled,pts))
+    dr.polygon(pts,col)
+    if stroke:dr.line(pts+[pts[0]],fill=stroke,width=max(1,round(w*S)),joint='curve')
+def line(pts,col,w=1):
+    dr.line(list(map(scaled,pts)),fill=col,width=max(1,round(w*S)),joint='curve')
+def oval(pos,rx,ry,col,edge=None):
+    x,y=pos
+    dr.ellipse([scaled((x-rx,y-ry)),scaled((x+rx,y+ry))],col,edge,width=S)
+def stripe(a,b,start,stop,half,col):
+    poly([point(a,b,u,k*half) for u,k in [(start,1),(start,-1),(stop,-1),(stop,1)]],col)
+def bone(a,b,sections,c,edge):
+    pts=[point(a,b,u,r) for u,r,l in sections]+[point(a,b,u,-l) for u,r,l in sections[::-1]]
+    poly(pts,c,edge,1.25)
+def rot(p,theta,origin):
+    x,y=p
+    return origin[0]+x*cos(theta)-y*sin(theta),origin[1]+x*sin(theta)+y*cos(theta)
+def hip_height(t):
+    # Two compressions per stride; extension and aerial lift are distinct.
+    return 145.7+4.35*cos(2*TAU*(t-.106))
+def leg(t,near,hip):
+    swing,x,y,tilt=foot_path(t)
+    shoe=[(-8,-5),(-1,-5),(5,-2),(10,1),(17,2),(19,5),(17,9),(7,9),(0,8),(-1,9),(-8,9),(-9,5)]
+    sole=max(rot(p,tilt,(0,0))[1] for p in shoe)
+    # Ease down into contact rather than snapping the shoe to the ground.
+    y=238.8-sole if t<CONTACT else min(y,238.8-sole)
+    ankle=(HIP+x,y)
+    knee=at(hip,pi/2-swing*pi/180,43.5)
+    # Key light from the upper right; near and far limbs remain distinct.
+    edge,skin,mid,hi=('#6f4050','#cd806f','#f4b690','#ffe1bf') if near else ('#563944','#a56359','#cc8b77','#e8ad93')
+    outline,sock,bright,shade=('#545976','#dde3ef','#fffefa','#a2b2ce') if near else ('#414668','#95a3bc','#c7d4e2','#79869e')
+    bone(hip,knee,[(-.04,10,10),(.18,10.7,10.4),(.46,10,9.8),(.83,7.6,7.1),(1,6.5,6.6)],skin,edge)
+    poly([point(hip,knee,u,w) for u,w in [(.2,-9),(.6,-8),(.93,-6),(1,3),(.76,5),(.53,6),(.36,4)]],mid)
+    line([point(hip,knee,.43,-7),point(hip,knee,.73,-6.5),point(hip,knee,.95,-5.5)],hi,2.5)
+    bone(knee,ankle,[(0,6.2,6),(.18,6.5,6.3),(.42,7.7,5.8),(.62,6,4.7),(.92,4.2,4.1),(1,4.4,4)],mid,edge)
+    oval(knee,6.7,6.45,mid)
+    oval(point(hip,knee,.97,-4.5),2,2.5,hi)
+    line([point(knee,ankle,.04,5.1),point(knee,ankle,.21,5.8)],skin,2.2)
+    bone(knee,ankle,[(.21,6.9,6.8),(.41,7.6,6.1),(.55,6.9,5.3),(.87,4.6,4.2),(.98,5,4.6)],sock,outline)
+    poly([point(knee,ankle,u,w) for u,w in [(.24,3),(.24,6),(.4,6.8),(.84,4),(.91,1),(.48,3)]],shade)
+    line([point(knee,ankle,.28,-4.8),point(knee,ankle,.5,-4),point(knee,ankle,.84,-3)],bright,2)
+    stripe(knee,ankle,.23,.26,6,bright)
+    stripe(knee,ankle,.27,.29,6,shade)
+    def q(x,y):return rot((x,y),tilt,ankle)
+    poly([q(*p) for p in shoe],'#343243' if near else '#252534','#171626',1.4)
+    line([q(-7,6),q(5,6),q(17,6)],'#131426',2)
+    line([q(-7,4),q(-1,5),q(15,5)],'#696074' if near else '#45405c',1.1)
+    line([q(2,-2),q(0,4)],'#151627',3)
+    line([q(9,2),q(14,3)],'#9f94a2',1.4)
+    oval(q(1,1),1.4,1.1,'#e9b571')
+    return ankle,knee
+def arm(t,near,base):
+    # Opposite the stepping leg. Wrists follow the elbow with a small lag.
+    wave=cos(TAU*(t+.044))
+    a=1.915+.66*wave
+    b=-.30+.54*cos(TAU*(t-.024))
+    elbow=at(base,a,32)
+    hand=at(elbow,b,31)
+    linec='#0a1b36'; dark='#102844' if near else '#101d37'
+    blue='#23517b' if near else '#183653'
+    lit='#43769b' if near else '#244b69'
+    bone(base,elbow,[(-.08,6,6),(.08,8.2,8),(.42,7,7),(.84,6.3,6),(1.09,6,6.5)],dark,linec)
+    poly([point(base,elbow,u,k) for u,k in [(-.07,-5),(.17,-7),(.52,-5),(.89,-4),(1,1),(.65,0),(.56,4),(.24,3)]],blue)
+    oval(base,6.5,6.5,blue)
+    line([point(base,elbow,.03,-5),point(base,elbow,.23,-6),point(base,elbow,.42,-5)],lit,2.1)
+    oval(elbow,6.6,6,dark)
+    bone(elbow,hand,[(-.06,5,5),(.14,7.2,6.4),(.63,5.6,5.6),(.84,6.2,6.2)],dark,linec)
+    line([point(elbow,hand,.02,-2.2),point(elbow,hand,.3,-3.5),point(elbow,hand,.64,-3)],blue,5)
+    line([point(elbow,hand,.08,-4.2),point(elbow,hand,.58,-4.8)],lit,1.3)
+    stripe(elbow,hand,.64,.84,5.9,'#121d34')
+    stripe(elbow,hand,.63,.70,6.2,'#e5a956')
+    stripe(elbow,hand,.65,.67,6.2,'#fff4bb')
+    if near:
+        stripe(base,elbow,.11,.18,6.4,'#cf8e40')
+        oval(point(base,elbow,.15,-2),1.6,1.5,'#ffe48c')
+    def h(x,y):return rot((x,y),b,hand)
+    poly([h(*p) for p in [(-5,-4),(1,-6),(6,-5),(9,-1),(8,3),(5,6),(0,6),(-5,4)]],'#f9f0e6' if near else '#b0c2d8','#28243c')
+    line([h(-3,3),h(3,4),h(7,1)],'#a7adbf',2)
+    line([h(0,1),h(2,-2),h(6,0)],'#b3afba',1)
+    line([h(-2,-4),h(3,-4)],'#ffffff',1.8)
 def frame(i):
- phase=i/N
- # A pair of suspension windows (both feet in recovery).
- stance=phase%.5/.5
- bob=round(4*cos(2*pi*stance))
- # Smooth, repeated torso rhythm with the original arm action from each half.
- j=round(phase*16)%16
- up=upper(phase)
- out=Image.new('RGBA',(CELL,CELL))
- leg(out,(phase+.5)%1,(122,152+bob),False)
- leg(out,phase,(127,152+bob),True)
- # Cap and torso do not stretch: aligned by the skirt's actual height.
- out.alpha_composite(up,(0,164-hem[j]+bob))
- # Ensure no small disconnected artifact survives the compositing.
- ar=np.array(out); labs,n=label(ar[:,:,3]>100); counts=np.bincount(labs.ravel());counts[0]=0;ar[labs!=counts.argmax()]=0;out=Image.fromarray(ar)
- return out
-
-frames=[frame(i) for i in range(N)]
-atlas=Image.new('RGBA',(8*256,6*256))
-for i,f in enumerate(frames):
- atlas.alpha_composite(f,((i%8)*256,(i//8)*256))
-atlas.save(A/'sakura_run_v18.png',optimize=True)
-preview=Image.new('RGB',(8*144,6*222),'#9cbac1')
-for i,f in enumerate(frames):
- c=f.crop((46,25,190,247));preview.paste(c,(i%8*144,i//8*222),c)
-preview.save('/tmp/sakura-v18-run.png')
+    global dr
+    t=i/N
+    out=Image.new('RGBA',(256*S,256*S))
+    dr=ImageDraw.Draw(out)
+    wave=cos(t*TAU);rhythm=sin(2*TAU*t)
+    hx=HIP+1.3*sin(TAU*t);hy=hip_height(t)
+    def tr(x,y):return hx+x-y*.18,hy+y
+    def shape(pts,c,edge=None,w=1):poly([tr(*p) for p in pts],c,edge,w)
+    def path(pts,c,w=1):line([tr(*p) for p in pts],c,w)
+    ax=hx+8-4*wave
+    shoulder=(ax,hy-52)
+    arm((t+.5)%1,False,(hx+9+4*wave,hy-52))
+    leg((t+.5)%1,False,(hx+2,hy))
+    leg(t,True,(hx-1,hy))
+    # Pleated skirt follows the pelvis, lifted at the back in flight.
+    hem=14+2.6*sin(2*TAU*t-.85)
+    shape([(-17,-14),(13,-14),(28,hem+1),(18,hem+2),(7,hem+4),(-13,hem+3),(-32,hem-3)],'#11223f','#111933',1.4)
+    for k in range(7):
+        x=-16+4.4*k
+        u=-31+8.25*k
+        h=hem+3-abs(k-4)*1.4+1.2*sin(2*TAU*t+.4*k)
+        shape([(x,-11),(x+4,-11),(u+7.6,h-1),(u+1,h)],'#23476b','#142744',.65)
+        path([(x+3,-7),(u+6,h-3)],'#3c6288',1.4)
+    shape([(-17,-8),(-13,-30),(-15,-50),(-10,-60),(10,-60),(19,-51),(21,-41),(15,-28),(16,-10),(21,0),(4,2),(-21,-1)],'#173655','#09182e',1.6)
+    shape([(-6,-55),(10,-58),(18,-49),(20,-41),(15,-29),(16,-6),(-1,-8),(-6,-28)],'#205078')
+    path([(11,-56),(18,-47),(18,-42),(14,-37)],'#4786aa',2)
+    path([(8,-57),(9,-37),(7,-23),(10,0)],'#fce1a3',1.3)
+    path([(-17,-1),(6,1),(20,-1)],'#b5c7d5',1.5)
+    for yy in [-47,-39,-30,-9]:oval(tr(12,yy),1.1,1.1,'#ffce75')
+    shape([(-15,-19),(16,-20),(17,-14),(-16,-13)],'#101b30')
+    shape([(5,-20),(12,-20),(12,-14),(5,-14)],'#352c3d','#ecae54',1.4)
+    # Leather mailbag, on a strap that lags the shoulder rotation.
+    bag=tr(-29+2.5*sin(TAU*t-.25),-6+3.4*sin(2*TAU*t-1.35))
+    strap=[tr(3,-55),tr(0,-33),bag]
+    line(strap,'#402638',6)
+    line(strap,'#b36b37',3.1)
+    line([tr(-10,-51),add(bag,(-8,-6))],'#502f30',2.5)
+    def leather(pts,c,o=None):poly([rot(p,.24+.16*rhythm,bag) for p in pts],c,o,1)
+    leather([(-17,-15),(12,-14),(17,-9),(17,12),(12,15),(-14,15),(-17,10)],'#5b3030','#301929')
+    leather([(-12,-10),(16,-10),(16,12),(-11,12)],'#96452e','#402437')
+    leather([(-14,-14),(12,-14),(16,-11),(15,-1),(2,4),(-12,0)],'#be6337','#472334')
+    leather([(-13,-12),(12,-13),(15,-9),(10,-10),(-11,-10)],'#eb9956')
+    leather([(-1,-3),(5,-3),(5,4),(-1,4)],'#edb957','#522c2f')
+    shape([(-9,-56),(-11,-65),(10,-65),(10,-54),(4,-50)],'#132a45','#13203b')
+    path([(9,-65),(9,-55),(3,-52)],'#ffcb76',1.5)
+    arm(t,True,shoulder)
+    # A pinned ponytail root. The travelling wave only moves the loose tip.
+    final=out.resize((256,256),Image.Resampling.LANCZOS)
+    arr=np.array(final);arr[:,:,3]=np.where(arr[:,:,3]>112,255,0)
+    final=Image.fromarray(arr)
+    head=Image.new('RGBA',(124,80))
+    for column in range(crown.width):
+        u=max(0,(52-column)/52)
+        dy=round(6*u*sin(2*TAU*t+u*2.1))
+        head.alpha_composite(crown.crop((column,0,column+1,crown.height)),(column+6,10+dy))
+    head=head.rotate(1.25*sin(2*TAU*t-.7),Image.Resampling.NEAREST,center=(80,40))
+    final.alpha_composite(head,(round(hx-62+1.2*wave),round(hy-127)))
+    return final
+if __name__=='__main__':
+    frames=[frame(i) for i in range(N)]
+    atlas=Image.new('RGBA',(8*256,6*256))
+    for i,f in enumerate(frames):atlas.alpha_composite(f,((i%8)*256,(i//8)*256))
+    atlas.save(A/'sakura_run_v18.png',optimize=True)
+    sheet=Image.new('RGB',(4*220,3*240),'#aac6ce')
+    for j in range(12):
+        cell=frames[j*4].crop((10,10,230,250))
+        sheet.paste(cell,((j%4)*220,(j//4)*240),cell)
+    sheet.save('/tmp/stride.png')

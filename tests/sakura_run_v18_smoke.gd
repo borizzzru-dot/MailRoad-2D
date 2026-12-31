@@ -12,14 +12,19 @@ func run() -> void:
 	var atlas := Visual.RUN_ATLAS.get_image()
 	check(atlas.get_size() == Vector2i(2048,1536),"atlas size")
 	var distinct := {}
+	var contacts:=0
+	var airborne:=0
 	for i in 48:
 		var cell := atlas.get_region(Rect2i(i%8*256,floori(float(i)/8)*256,256,256))
 		var bounds := cell.get_used_rect()
-		check(bounds.position.x>0 and bounds.end.x<256 and bounds.end.y<=240 and bounds.end.y>=230,"pose bounds "+str(i))
+		check(bounds.position.x>0 and bounds.end.x<256 and bounds.end.y<=240 and bounds.end.y>=215,"pose bounds "+str(i))
+		if bounds.end.y>=239: contacts+=1
+		if bounds.end.y<235: airborne+=1
 		var ctx := HashingContext.new()
 		ctx.start(HashingContext.HASH_SHA256)
 		ctx.update(cell.get_data())
 		distinct[ctx.finish().hex_encode()] = true
+	check(contacts>=16 and airborne>=12,"alternating stance and visible flight")
 	check(distinct.size()==48,"48 independent rasters")
 	var data := root.get_node("GameData")
 	data.configure_run("endless",0)
