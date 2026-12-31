@@ -37,6 +37,9 @@ func _run() -> void:
 		var index := 0
 		for seconds in [0,40,79,110]:
 			game._campaign_elapsed = Route.CAMPAIGN_SECONDS*seconds/120.0
+			# After a capture, process_frame fires before Daylight._process.
+			# Cross a complete update before inspecting the new clock.
+			await process_frame
 			await process_frame
 			check(daylight.period_name == ["Утро","День","Вечер","Ночь"][index],"District %d time %d" % [district,seconds])
 			if index==1:
