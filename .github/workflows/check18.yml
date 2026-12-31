@@ -1,0 +1,61 @@
+name: Проверка Mail Road 18 на Android
+on:
+  push:
+    branches: [verify/mailroad-18-signed]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  devices:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30,35,36]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Загрузить проверенную сборку
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 52918670762 --repo "$GITHUB_REPOSITORY" -n MailRoad-unsigned-android -D build
+      - name: Проверить подпись 18 и скачать 17
+        run: |
+          set -euo pipefail
+          echo '1b787b3ed23e473e2687e8acb50539e47245e6a7a7df3d448f71cfc659bc9849  build/MailRoad-unsigned.apk' | sha256sum -c -
+          cp build/MailRoad-unsigned.apk build/MailRoad-v18.0.apk
+          git apply --binary --directory=build .github/scripts/mailroad18.patch
+          echo 'db794c5494da507b0e5667ba34ed1867be1de07b37a1e8b3b5b08dfb490f0f7b  build/MailRoad-v18.0.apk' | sha256sum -c -
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --install platform-tools 'build-tools;36.1.0'
+          t="$ANDROID_HOME/build-tools/36.1.0"
+          "$t/zipalign" -c -P 16 4 build/MailRoad-v18.0.apk
+          python3 tools/mailroad_updater/make_release_metadata.py build/MailRoad-v18.0.apk --build-tools "$t"
+          curl -fsSL --retry 3 https://github.com/borizzzru-dot/MailRoad-2D/releases/download/v17.0/MailRoad-v17.0.apk -o build/v17.apk
+          echo '5be1ec9a9d1b590a8a1629128dfeda59c560dfec063874153aa959f27899448e  build/v17.apk' | sha256sum -c -
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Установка, меню, щенок, магазин, забег и обновление 17 → 18
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back emulated -camera-front emulated
+          script: python3 .github/scripts/verify18.py build/MailRoad-v18.0.apk build/v17.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: mailroad18-screen-${{ matrix.api }}
+          path: build/android-smoke
+          retention-days: 4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: matrix.api == 35
+        with:
+          name: MailRoad-v18-signed
+          path: build/MailRoad-v18.0.*
+          retention-days: 5
