@@ -1,21 +1,21 @@
 extends Node
 ## One local save, keeping legacy v13 endless score intact.
 const SAVE_PATH := "user://save.cfg"
-const CAMPAIGN_SECONDS := 180.0
+const CAMPAIGN_SECONDS := 120.0
 const CAMPAIGN_START_SPEED := 180.0
 const CAMPAIGN_FINAL_SPEEDS := [270.0,300.0,330.0]
-const CAMPAIGN_GATE_SECONDS := 45.0
+const CAMPAIGN_GATE_SECONDS := CAMPAIGN_SECONDS / 4.0
 const LEVELS := [
-	{"name": "Первый маршрут", "district": "Утренний квартал", "weather": "Солнечно", "length":43200.0,"speed":180.0, "seed": 1014, "description": "Первый день Сакуры в городской почте. Разнесите письма по четырём адресам."},
-	{"name": "Сакуровый парк", "district": "Весенний парк", "weather": "Облачно", "length":43200.0,"speed":180.0, "seed": 2029, "description": "Открытка с таинственным адресом приводит Сакуру в цветущий парк."},
-	{"name": "Письмо под дождём", "district": "Набережная", "weather": "Дождь", "length":43200.0,"speed":180.0, "seed": 3043, "description": "Дождь, ветер и долгожданная встреча у речной станции."},
-	{"name": "Вечерний вокзал", "district": "Сумерки", "weather": "Вечер", "length":43200.0,"speed":180.0, "seed": 4057, "description": "Последний маршрут связывает судьбы соседей и их маленькой почты."},
-	{"name":"Рыночная площадь","district":"Торговый квартал","weather":"Солнечно","length":43200.0,"speed":180.0,"description":"Приглашения к городскому празднику. Помогите пекарю и соседям."},
-	{"name":"Горный пригород","district":"Горная улица","weather":"Облачно","length":43200.0,"speed":180.0,"description":"Срочная почта врачу и жителям дальнего пригорода."},
-	{"name":"Старый порт","district":"Причалы","weather":"Дождь","length":43200.0,"speed":180.0,"description":"Привезите долгожданные письма семьям моряков."},
-	{"name":"Праздничный центр","district":"Главная площадь","weather":"Вечер","length":43200.0,"speed":180.0,"description":"Объедините восемь районов города на большом празднике."},
-	{"name":"Москва","district":"Кремль и Красная площадь","weather":"Солнечно","length":43200.0,"speed":180.0,"seed":11019,"scenery":11,"description":"Отнесите письма жителям столицы: Кремль, Красная площадь, набережная Москвы-реки."},
-	{"name":"Йошкар-Ола","district":"Набережная Брюгге","weather":"Облачно","length":43200.0,"speed":180.0,"seed":12023,"scenery":12,"description":"Доставьте открытки вдоль Малой Кокшаги и на Патриаршую площадь."}
+	{"name": "Первый маршрут", "district": "Утренний квартал", "weather": "Солнечно", "length":28800.0,"speed":180.0, "seed": 1014, "description": "Первый день Сакуры в городской почте. Разнесите письма по четырём адресам."},
+	{"name": "Сакуровый парк", "district": "Весенний парк", "weather": "Облачно", "length":28800.0,"speed":180.0, "seed": 2029, "description": "Открытка с таинственным адресом приводит Сакуру в цветущий парк."},
+	{"name": "Письмо под дождём", "district": "Набережная", "weather": "Дождь", "length":28800.0,"speed":180.0, "seed": 3043, "description": "Дождь, ветер и долгожданная встреча у речной станции."},
+	{"name": "Вечерний вокзал", "district": "Сумерки", "weather": "Вечер", "length":28800.0,"speed":180.0, "seed": 4057, "description": "Последний маршрут связывает судьбы соседей и их маленькой почты."},
+	{"name":"Рыночная площадь","district":"Торговый квартал","weather":"Солнечно","length":28800.0,"speed":180.0,"description":"Приглашения к городскому празднику. Помогите пекарю и соседям."},
+	{"name":"Горный пригород","district":"Горная улица","weather":"Облачно","length":28800.0,"speed":180.0,"description":"Срочная почта врачу и жителям дальнего пригорода."},
+	{"name":"Старый порт","district":"Причалы","weather":"Дождь","length":28800.0,"speed":180.0,"description":"Привезите долгожданные письма семьям моряков."},
+	{"name":"Праздничный центр","district":"Главная площадь","weather":"Вечер","length":28800.0,"speed":180.0,"description":"Объедините восемь районов города на большом празднике."},
+	{"name":"Москва","district":"Кремль и Красная площадь","weather":"Солнечно","length":28800.0,"speed":180.0,"seed":11019,"scenery":11,"description":"Отнесите письма жителям столицы: Кремль, Красная площадь, набережная Москвы-реки."},
+	{"name":"Йошкар-Ола","district":"Набережная Брюгге","weather":"Облачно","length":28800.0,"speed":180.0,"seed":12023,"scenery":12,"description":"Доставьте открытки вдоль Малой Кокшаги и на Патриаршую площадь."}
 ]
 const DIALOGUES := [
 	[["Сакура","Я Сакура. Сегодня мой первый маршрут в этом городе!"],
@@ -110,6 +110,59 @@ var total_stamps := 0
 var quest_medals: Array[bool] = [false,false,false,false,false,false,false,false,false,false]
 var xp := 0
 
+const Wardrobe := preload("res://scripts/core/wardrobe.gd")
+var coins := 0
+var owned: Array[String] = ["post", "snow"]
+var skin_id := "post"
+var pet_id := "snow"
+var run_earnings := 0
+
+func _load_wardrobe(cfg: ConfigFile) -> void:
+	# Returning players receive a one-time credit for completed districts.
+	# A legitimate zero balance always wins over the migration default.
+	coins = maxi(0, int(cfg.get_value("wardrobe", "coins", completed_routes() * Wardrobe.STORY_REWARD)))
+	owned.assign(["post", "snow"])
+	var inventory = cfg.get_value("wardrobe", "owned", [])
+	if inventory is Array or inventory is PackedStringArray:
+		for item in inventory:
+			if item is String and item in Wardrobe.ITEMS and item not in owned:
+				owned.append(item)
+	skin_id = str(cfg.get_value("wardrobe", "skin", "post"))
+	pet_id = str(cfg.get_value("wardrobe", "pet", "snow"))
+	if skin_id not in Wardrobe.SKINS or skin_id not in owned:
+		skin_id = "post"
+	if pet_id not in Wardrobe.PETS or pet_id not in owned:
+		pet_id = "snow"
+
+
+func buy_or_equip(item: String) -> bool:
+	if item not in Wardrobe.ITEMS:
+		return false
+	if item == skin_id or item == pet_id:
+		return true
+	var price := 0 if item in owned else int(Wardrobe.ITEMS[item].cost)
+	if price > coins:
+		return false
+	var old_skin := skin_id
+	var old_pet := pet_id
+	var purchased := item not in owned
+	coins -= price
+	if purchased:
+		owned.append(item)
+	if item in Wardrobe.PETS:
+		pet_id = item
+	else:
+		skin_id = item
+	if save_progress():
+		return true
+	# A failed atomic save must never charge for an unavailable item.
+	coins += price
+	skin_id = old_skin
+	pet_id = old_pet
+	if purchased:
+		owned.erase(item)
+	return false
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -137,6 +190,7 @@ func load_save() -> void:
 	xp = maxi(0, int(cfg.get_value("progress", "xp", completed_routes() * 150)))
 	total_deliveries = maxi(0, int(cfg.get_value("progress", "deliveries", completed_routes() * 3)))
 	total_stamps = maxi(0, int(cfg.get_value("progress", "stamps", 0)))
+	_load_wardrobe(cfg)
 	route_checkpoint.clear()
 	for i in LEVELS.size():
 		quest_medals[i] = bool(cfg.get_value("story","quest_%d"%i,false))
@@ -153,7 +207,7 @@ func load_save() -> void:
 				route_checkpoint.hearts=saved_health
 				# v15 used shorter equal-distance gates and a rank health bonus.
 				# Preserve completed addresses/score/seed, map progress to the new
-				# exact 45-second checkpoints instead of using old world pixels.
+				# exact 30-second checkpoints instead of using old world pixels.
 				# Both schemas use canonical new temporal checkpoints; this
 				# also bounds malformed or stale coordinates on reload.
 				route_checkpoint.elapsed=float(route_checkpoint.delivered)*CAMPAIGN_GATE_SECONDS
@@ -170,6 +224,10 @@ func save_progress() -> bool:
 	# Do not remove unknown legacy keys from a user's existing save.
 	cfg.load(SAVE_PATH)
 	cfg.set_value("game", "best", endless_best)
+	cfg.set_value("wardrobe", "coins", coins)
+	cfg.set_value("wardrobe", "owned", owned)
+	cfg.set_value("wardrobe", "skin", skin_id)
+	cfg.set_value("wardrobe", "pet", pet_id)
 	cfg.set_value("story", "unlocked", unlocked)
 	for i in LEVELS.size():
 		cfg.set_value("story", "score_%d" % i, records[i])
@@ -192,6 +250,7 @@ func save_progress() -> bool:
 
 
 func configure_run(new_mode: String, new_route: int = 0, no_intro: bool = false, continue_saved: bool = false) -> void:
+	run_earnings = 0
 	mode = "endless" if new_mode == "endless" else "story"
 	route = clampi(new_route, 0, LEVELS.size() - 1)
 	skip_intro = no_intro
@@ -209,14 +268,22 @@ func configure_run(new_mode: String, new_route: int = 0, no_intro: bool = false,
 
 
 func save_record(score: int) -> void:
-	if mode == "endless" and score > endless_best:
-		endless_best = score
+	if mode != "endless":
+		return
+	var earned := floori(maxi(0, score) / float(Wardrobe.ENDLESS_POINTS))
+	if score > endless_best or earned > run_earnings:
+		coins += maxi(0, earned - run_earnings)
+		run_earnings = maxi(run_earnings, earned)
+		endless_best = maxi(score, endless_best)
 		save_progress()
 
 
 func finish_route(index: int, score: int, medal: int, success: bool, delivered_count: int = 4, stamp_count: int = 0, bonus_quest: bool = false) -> void:
 	if not success or index < 0 or index >= LEVELS.size():
 		return
+	if run_earnings == 0:
+		run_earnings = Wardrobe.STORY_REWARD
+		coins += run_earnings
 	var old_medal := medals[index]
 	var old_score := records[index]
 	xp += (150 if old_medal == 0 else 20) + floori(maxi(0, score - old_score) / 8.0) + maxi(0, medal - old_medal) * 30

@@ -10,8 +10,8 @@ func _run() -> void:
 		var duration: float=gd.CAMPAIGN_SECONDS
 		assert(gd.campaign_speed_at(0,diff)==180.0)
 		assert(gd.campaign_speed_at(duration,diff)==[270.0,300.0,330.0][diff])
-		assert(absf(Layout.x_at_time(180.0,gd.campaign_length(diff))-(80.0+gd.campaign_length(diff)))<0.1)
-		print("OK difficulty ",diff," 180 seconds; start 180; end ",gd.CAMPAIGN_FINAL_SPEEDS[diff])
+		assert(absf(Layout.x_at_time(120.0,gd.campaign_length(diff))-(80.0+gd.campaign_length(diff)))<0.1)
+		print("OK difficulty ",diff," 120 seconds; start 180; end ",gd.CAMPAIGN_FINAL_SPEEDS[diff])
 	var minimum := INF
 	var variation := 0
 	for chapter in gd.LEVELS.size():
@@ -40,17 +40,17 @@ func _run() -> void:
 						hazards+=1
 						if e.obstacle==6: overhead+=1
 						if e.obstacle==7: hawks+=1
-				assert(mail==4 and overhead>=1 and hawks>=1 and hazards>=15 and hazards<=17)
+				assert(mail==4 and overhead>=1 and hawks>=1 and hazards>=12 and hazards<=14)
 				left = route.goals[j]
 			variation += 1
-		print("OK district ", chapter+1, " 40 seeds, 4 gates, 16 letters, 60–68 hazards")
+		print("OK district ", chapter+1, " 40 seeds, 4 gates, 16 letters, 48–54 hazards")
 	print("OK ",variation," seeds; minimum ground letter/hazard spacing ",minimum)
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=2026
 	var prior_x: float=-INF
 	var min_hazard_gap:=INF
 	for i in 500:
-		var batch: Array = Layout.endless_batch(i*510.0,rng,i%8,i%3==0,510.0,true)
+		var batch: Array = Layout.endless_batch(i*510.0,rng,i%9,i%3==0,510.0,true)
 		for entry in batch:
 			if entry.kind!="hazard": continue
 			min_hazard_gap=minf(min_hazard_gap,entry.x-prior_x)

@@ -54,7 +54,7 @@ func _run() -> void:
 	for entry in game._entries:
 		if entry.kind=="mail": mcounts[0]+=1
 		if entry.kind=="hazard": mcounts[1]+=1
-	check(mcounts[0]==16 and mcounts[1]>=60 and game._goals.size()==4,"Moscow four gates and 16 letters")
+	check(mcounts[0]==16 and mcounts[1]==54 and game._goals.size()==4,"Moscow four gates and 16 letters")
 	gd.finish_route(8,450,3,true,4,3,true)
 	check(gd.unlocked==9 and gd.medals[8]==3,"Moscow completion unlocks Yoshkar-Ola")
 	gd.load_save()

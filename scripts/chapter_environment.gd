@@ -4,6 +4,7 @@ extends RefCounted
 ## offsets). No overlay covers actors or HUD; no extra viewport or scene copy.
 
 const AmbientParticles := preload("res://scripts/district_particles.gd")
+const Daylight := preload("res://scripts/daylight.gd")
 const CrossfadeShader := preload("res://assets/shaders/district_crossfade.gdshader")
 const BLEND_NODE := "DistrictTransition"
 const DISTRICT_META := "district_visual_id"
@@ -152,6 +153,7 @@ static func apply_to(main: Node, chapter: int, reduce_motion: bool = false) -> v
 		_configure_sprite(item.sprite, item.layer, item.texture, district, reduce_motion)
 	if not items.is_empty():
 		main.set_meta(DISTRICT_META, district)
+		Daylight.install(main, reduce_motion)
 	var canvas := main.get_node_or_null("WeatherCanvas")
 	if canvas != null:
 		var old := canvas.get_node_or_null("DistrictDecor")

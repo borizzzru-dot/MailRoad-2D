@@ -2,7 +2,7 @@ name: Сборка Mail Road Android
 on:
   workflow_dispatch:
   push:
-    branches: ["candidate/v17*"]
+    branches: ["candidate/v18*"]
 permissions:
   contents: read
 jobs:
@@ -56,6 +56,9 @@ jobs:
           if python3 -c "import PIL" 2>/dev/null; then python3 tools/add_developer_signs_v16.py --verify; else sudo apt-get update -qq && sudo apt-get install -y python3-pil && /usr/bin/python3 tools/add_developer_signs_v16.py --verify; fi
           godot --version
           timeout 120s godot --headless --editor --import --quit
+          for test in baker_voice_v18_smoke pet_v18_smoke road_v18_smoke shop_v18_smoke daylight_v18_smoke; do
+            XDG_DATA_HOME="$RUNNER_TEMP/mr-$test" timeout 100s godot --headless --fixed-fps 60 --script "tests/$test.gd"
+          done
           timeout 300s godot --headless --script tests/layout_v15_smoke.gd
           mkdir -p "$RUNNER_TEMP/mailroad-migration-data" "$RUNNER_TEMP/mailroad-crouch-data" "$RUNNER_TEMP/mailroad-endless-data"
           XDG_DATA_HOME="$RUNNER_TEMP/mailroad-migration-data" timeout 300s godot --headless --script tests/save_migration_v15_smoke.gd
@@ -94,9 +97,15 @@ jobs:
           timeout 300s xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --script tests/endless_crossfade_v16_smoke.gd
           timeout 300s xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --script tests/input_v16_visual_smoke.gd
           MAILROAD_CAPTURE_DIR="$XDG_DATA_HOME/godot/app_userdata/Mail Road/mailroad_menu_screens" timeout 300s xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --script tests/menu_v16_smoke.gd
+          export MAILROAD_CAPTURE_DIR="$XDG_DATA_HOME/godot/app_userdata/Mail Road/mailroad_v18_screens"
+          mkdir -p "$MAILROAD_CAPTURE_DIR"
+          for test in shop_v18_smoke daylight_v18_smoke; do
+            timeout 180s xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --script "tests/$test.gd"
+          done
+          cp "$XDG_DATA_HOME/godot/app_userdata/Mail Road"/daylight_*.png "$MAILROAD_CAPTURE_DIR/"
       - uses: actions/upload-artifact@v4
         with:
-          name: MailRoad-v17-visual-checks
+          name: MailRoad-v18-visual-checks
           path: ${{ runner.temp }}/mailroad-visual-data/godot/app_userdata/Mail Road/mailroad*screen*
           if-no-files-found: error
       - name: Экспорт Android без ключа

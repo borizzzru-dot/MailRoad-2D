@@ -20,7 +20,7 @@ func _run() -> void:
 		var level: Dictionary = gd.LEVELS[i]
 		var duration: float = gd.CAMPAIGN_SECONDS
 		total_duration += duration
-		check(duration == 180.0 and float(level.speed)==180.0 and is_equal_approx(float(level.length),gd.campaign_length(1)), "route %d: exact initial speed and 180-second active distance" % (i+1))
+		check(duration == 120.0 and float(level.speed)==180.0 and is_equal_approx(float(level.length),gd.campaign_length(1)), "route %d: exact initial speed and 120-second active distance" % (i+1))
 		check(not names.has(level.district), "district name unique")
 		names[level.district] = true
 		var a: Dictionary = layout.campaign(i, float(level.length), 1015)

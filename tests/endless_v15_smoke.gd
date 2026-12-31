@@ -68,7 +68,7 @@ func _run() -> void:
 	check(regions_seen.size()==10,"all ten regions including countryside, mountain and coast")
 	check(moods_seen.size()==5,"all five weather moods scheduled")
 	check(textures_seen.size()==10,"all ten actual district textures loaded")
-	check(obstacles_seen.size()==8,"all eight hazard types spawned")
+	check(obstacles_seen.size()==9,"all nine hazard types spawned")
 	check(game.speed>800.0 and absf(game.speed-(175.0+2.1*game._endless_time))<0.01,"uncapped progression reaches >800 px/s, exactly double v16 ramp")
 	check(game.mail_collected>0 and game.mail_collected<=ceili(game._endless_batch_index/2.0),"rare letters spaced at least two batches")
 	check(game.delivered>0 and game.score>0,"endless delivers and scores")

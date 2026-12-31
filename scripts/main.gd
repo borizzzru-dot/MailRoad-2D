@@ -10,6 +10,13 @@ var _run_reaction_time := 0.0
 var _run_reaction_caption: Label
 const OBSTACLE := preload("res://scenes/obstacle.tscn")
 const ENVELOPE := preload("res://scenes/envelope.tscn")
+const Road := preload("res://scripts/core/raised_road.gd")
+const Pet := preload("res://scripts/pet.gd")
+var pet := Pet.new()
+var road: Node2D
+var _hill_phase := 0.0
+var _slip := 0.0
+var _slip_shift := 0.0
 const START_X := 80.0
 const REQUIRED := 3
 const SEGMENTS := Layout.SEGMENTS
@@ -45,7 +52,7 @@ var finished := false
 var status := "running"
 var _chapter := 0
 var _endless := false
-var _route_length := 43200.0
+var _route_length := 28800.0
 var _campaign_elapsed := 0.0
 var _entry_index := 0
 var _pickup_sound_time := 0.0
@@ -139,6 +146,18 @@ func _ready() -> void:
 		_entries.assign(track.entries)
 		_goals.assign(track.goals)
 		_spawn_campaign_from(START_X - 1)
+	if GameData.route_difficulty==2:
+		road = Road.new()
+		road.ground = $ParallaxBackground/GroundLayer/Ground
+		road.runner = player
+		road.phase = _hill_phase
+		road.z_index = -2
+		road.process_mode = Node.PROCESS_MODE_PAUSABLE
+		add_child(road)
+	pet.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(pet)
+	pet.configure(GameData.pet_id,"run")
+	pet.position = Vector2(START_X-29,240)
 	_make_checkpoint(START_X)
 	if not _endless and GameData.resume_route and GameData.can_resume(_chapter):
 		_checkpoint = GameData.route_checkpoint.duplicate(true)
@@ -155,30 +174,56 @@ func _ready() -> void:
 	if not _endless and _chapter == 0:
 		_feedback("Прыжок — косновение · под навесом пригнитесь", 5)
 
+func _rise(x: float) -> float:
+	return Road.rise(x+_hill_phase) if GameData.route_difficulty==2 else 0.0
+
+func _pace_step(delta: float) -> void:
+	# A quick forward slip on impact; the small lead then settles back
+	# to zero. Temporal checkpoints and the 120-second race stay aligned.
+	_slip=maxf(0.0,_slip-delta)
+	var old_shift:=_slip_shift
+	_slip_shift=11.0*pow(sin(PI*_slip/0.74),2.0) if _slip>0.0 else 0.0
+	var actual:=speed+(_slip_shift-old_shift)/maxf(0.0001,delta)
+	player.speed=actual
+	player.visual.rotation = -0.21*_slip_shift/11.0 if not GameData.reduced_motion else 0.0
+	var next_x:=player.position.x+actual*delta
+	for obj in objects.get_children():
+		if obj.is_in_group("obstacles") and obj.kind==Layout.BOARD:
+			obj.roll_before_step(next_x)
+			obj.position.y = 235.0+_rise(obj.position.x)
+	# Shift the supporting surface and the runner together; jump height
+	# remains relative to the same terrain used for pickups and colliders.
+	var surface:=255.0+_rise(next_x)
+	player.position.y += surface-ground_body.position.y
+	ground_body.position.y=surface
+	ground_body.position.x=next_x
+	MusicManager.set_run_speed(actual,ENDLESS_START_SPEED*GameData.speed_multiplier() if _endless else GameData.CAMPAIGN_START_SPEED)
+
 func _physics_process(delta: float) -> void:
-	# Exactly 180 seconds of active gameplay across difficulty choices.
+	# Exactly 120 seconds of active gameplay across difficulty choices.
 	# Midpoint integration matches the analytically placed time gates.
 	if status!="running" or _leaving or get_tree().paused: return
 	if _endless:
 		_rebase_endless_world()
 		_update_endless(delta)
-		player.speed = speed
-		var destination := player.position.x + speed*delta
+		_pace_step(delta)
+		var destination: float = player.position.x + player.speed*delta
 		# Predict the physics destination so even an extreme horizontal step
 		# cannot outrun the spawn horizon; the floor itself is infinite.
 		_extend_endless(destination + maxf(1050.0, speed*1.1))
 		return
 	var next_t:=minf(GameData.CAMPAIGN_SECONDS,_campaign_elapsed+delta)
 	speed=GameData.campaign_speed_at((_campaign_elapsed+next_t)*0.5)
-	player.speed=speed
+	_pace_step(delta)
 	_campaign_elapsed=next_t
 
 func _process(delta: float) -> void:
-	if status != "running" or _leaving:
+	if status != "running" or _leaving or get_tree().paused:
 		return
 	camera.position.x = player.position.x + 160.0
 	ground_body.position.x = player.position.x
-	player.speed = speed
+	var px:=player.position.x
+	pet.follow(delta, Vector2(px-29.0,240.0+_rise(px-29.0)),player.speed,maxf(0.0,222.0+_rise(px)-player.position.y),player.crouching or _slip>0.0,not voice.playing and _run_reaction_time<=0.0 and _feedback_time<=0.0)
 	_pickup_sound_time = maxf(0.0,_pickup_sound_time-delta)
 	if is_instance_valid(_crouch_button):
 		_crouch_button.set_pressed_no_signal(player.crouching)
@@ -189,12 +234,12 @@ func _process(delta: float) -> void:
 		player.visual.modulate.a = 1.0
 
 	for obs in get_tree().get_nodes_in_group("obstacles"):
-		if Layout.is_duck_kind(obs.kind) and player.crouching and absf(obs.position.x-player.position.x) <= 28:
+		if not obs.feint and Layout.is_duck_kind(obs.kind) and player.crouching and absf(obs.position.x-player.position.x) <= 28:
 			obs.ducked = true
 		if not obs.scored and obs.position.x < player.position.x - 42.0:
 			obs.scored = true
 			score += 1
-			if Layout.is_duck_kind(obs.kind) and obs.ducked and not obs.hit_player:
+			if not obs.feint and Layout.is_duck_kind(obs.kind) and obs.ducked and not obs.hit_player:
 				safe_ducks += 1
 				_feedback("Отлично! Увернулись от ястреба" if obs.kind==Layout.HAWK else "Отлично! Навес пройден безопасно",1.5)
 
@@ -210,7 +255,7 @@ func _process(delta: float) -> void:
 	if not player.crouching:
 		for obs in get_tree().get_nodes_in_group("obstacles"):
 			var dx: float=obs.position.x-player.position.x
-			if obs.kind==Layout.HAWK and dx>25.0 and dx<=maxf(395.0,speed*0.75 if _endless else 0.0):
+			if obs.kind==Layout.HAWK and not obs.feint and dx>25.0 and dx<=maxf(395.0,speed*0.75 if _endless else 0.0):
 				_feedback("Ястреб пикирует! Удерживайте «Пригнуться»",0.4)
 				break
 			if _feedback_time<=0 and obs.kind==Layout.OVERHEAD and dx>35.0 and dx<maxf(235.0,speed*0.65 if _endless else 0.0):
@@ -305,8 +350,9 @@ func _spawn_entry(entry: Dictionary) -> void:
 	if entry.kind == "hazard":
 		var obs = OBSTACLE.instantiate()
 		obs.kind = int(entry.obstacle)
-		var y: float = [222.0, 230.0, 226.0, 227.0, 235.0, 228.0, 200.0, 200.0][obs.kind]
-		obs.position = Vector2(float(entry.x), y)
+		var y: float = [222.0, 230.0, 226.0, 227.0, 235.0, 228.0, 200.0, 200.0, 235.0][obs.kind]
+		obs.position = Vector2(float(entry.x), y+_rise(float(entry.x)))
+		obs.feint = bool(entry.get("feint",false))
 		obs.target_player=player
 		objects.add_child(obs)
 		# The endless runner uses continuous swept contact, not discrete Area2D
@@ -317,7 +363,7 @@ func _spawn_entry(entry: Dictionary) -> void:
 		var pickup = ENVELOPE.instantiate()
 		pickup.kind = str(entry.kind)
 		pickup.manual_collection = _endless
-		pickup.position = Vector2(float(entry.x), float(entry.y))
+		pickup.position = Vector2(float(entry.x), float(entry.y)+_rise(float(entry.x)))
 		objects.add_child(pickup)
 		pickup.collected.connect(_on_pickup)
 
@@ -335,7 +381,7 @@ func _spawn_campaign_from(start_x: float) -> void:
 	for i in _goals.size():
 		var mark: Node2D = Marker.new()
 		mark.number = i + 1
-		mark.position = Vector2(_goals[i], 240)
+		mark.position = Vector2(_goals[i], 240+_rise(_goals[i]))
 		objects.add_child(mark)
 		mark.set_completed(i < delivered)
 		_goal_marks.append(mark)
@@ -348,7 +394,7 @@ func _extend_campaign(until_x: float) -> void:
 func _extend_endless(until_x: float) -> void:
 	while _next_batch < until_x:
 		if _obs_deck.is_empty():
-			_obs_deck.assign([0,1,2,3,4,5,6,7])
+			_obs_deck.assign(range(Layout.OBSTACLE_TYPES))
 			# Fisher-Yates uses the run RNG, not global random state.
 			for i in range(_obs_deck.size()-1,0,-1):
 				var j := _rng.randi_range(0,i)
@@ -379,7 +425,7 @@ func endless_batch_span(current_speed: float) -> float:
 	var old_density := lerpf(760.0,ENDLESS_TIGHTEST_SPAN,clampf((current_speed/multiplier-ENDLESS_START_SPEED)/(ENDLESS_DENSITY_SPEED-ENDLESS_START_SPEED),0.0,1.0))
 	# Preserve each difficulty’s tightest pre-v17 interval.
 	var min_batch_seconds := ENDLESS_TIGHTEST_SPAN/(ENDLESS_DENSITY_SPEED*multiplier)
-	return maxf(old_density,current_speed*min_batch_seconds)
+	return maxf(old_density,current_speed*min_batch_seconds)/1.2
 
 func _rebase_endless_world() -> void:
 	if player.position.x < ENDLESS_REBASE_AT: return
@@ -400,8 +446,8 @@ func _sweep_endless_step(from: Vector2, to: Vector2, crouched: bool) -> void:
 	var b := to+center_offset
 	var contacts: Array[Dictionary] = []
 	for obs in get_tree().get_nodes_in_group("obstacles"):
-		if obs.is_queued_for_deletion() or obs.hit_player: continue
-		if Layout.is_duck_kind(obs.kind) and crouched and minf(from.x,to.x)<=obs.position.x+28 and maxf(from.x,to.x)>=obs.position.x-28:
+		if obs.is_queued_for_deletion() or obs.hit_player or obs.feint: continue
+		if not obs.feint and Layout.is_duck_kind(obs.kind) and crouched and minf(from.x,to.x)<=obs.position.x+28 and maxf(from.x,to.x)>=obs.position.x-28:
 			obs.ducked = true
 		var box: Rect2 = obs.endless_contact_rect()
 		var t := EndlessSweep.contact_time(a,b,box,half_size)
@@ -495,7 +541,14 @@ func _on_pickup(kind: String) -> void:
 	_update_hud()
 
 func _on_obstacle_hit(body: Node2D, obstacle: Node2D = null) -> void:
-	if body == player and obstacle != null: obstacle.hit_player = true
+	if body == player and obstacle != null:
+		if obstacle.feint or obstacle.hit_player: return
+		obstacle.hit_player = true
+		if obstacle.kind==Layout.PUDDLE and status=="running":
+			_slip=0.74
+			_feedback("Скользко!",0.64)
+			obstacle.splash()
+			return
 	if status != "running" or body != player or _invulnerability > 0:
 		return
 	hearts -= 1
@@ -607,7 +660,12 @@ func _restore_checkpoint() -> void:
 	speed=GameData.campaign_speed_at(_campaign_elapsed)
 	player.speed=speed
 	player.dead = false
-	player.position = Vector2(float(_checkpoint.x), 222)
+	_slip=0.0
+	_slip_shift=0.0
+	player.visual.rotation=0.0
+	var floor_offset:=_rise(float(_checkpoint.x))
+	ground_body.position.y=255.0+floor_offset
+	player.position = Vector2(float(_checkpoint.x), 222+floor_offset)
 	player.velocity = Vector2.ZERO
 	player.reset_input()
 	camera.position.x = player.position.x + 160
@@ -620,6 +678,8 @@ func _restore_checkpoint() -> void:
 func _open_modal(kind: String) -> Control:
 	_close_modal()
 	status = kind
+	pet.hush()
+	MusicManager.reset_tempo()
 	player.reset_input()
 	_touch_actions.clear()
 	_mouse_action=""
@@ -656,6 +716,7 @@ func _resume_run() -> void:
 	_update_hud()
 
 func _pause_run() -> void:
+	if _endless and status=="running": GameData.save_record(score)
 	if status != "running":
 		return
 	var m := _open_modal("pause")
@@ -756,7 +817,7 @@ func _show_results(medal: int) -> void:
 	U.panel(m, Rect2(58, 57, 364, 173))
 	U.label(m, Rect2(69, 68, 342, 24), "Все письма доставлены!", 18, U.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	var medal_word: String = ["", "Бронза", "Серебро", "Золото"][medal]
-	U.label(m, Rect2(74, 99, 332, 22), "%s · %d очков" % [medal_word, score], 15, U.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	U.label(m, Rect2(74, 99, 332, 22), "%s · %d очков · +12 монет" % [medal_word, score], 15, U.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	U.label(m, Rect2(74, 124, 332, 19), "%d адреса · %d марок · %d ошибок" % [SEGMENTS, stamps, hit_count], 11, U.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	U.label(m, Rect2(74, 145, 332, 15), "Задание выполнено! +40" if _quest_completed else "Дополнительное задание не завершено",10,U.MUTED,HORIZONTAL_ALIGNMENT_CENTER)
 	U.label(m, Rect2(74, 160, 332, 15), "%s · %d опыта" % [GameData.rank_name(),GameData.xp], 10, U.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
@@ -775,7 +836,7 @@ func _fail(missing_letters: bool) -> void:
 	U.panel(m, Rect2(56, 52 if not missing_letters else 72, 368, 176 if not missing_letters else 156))
 	var title := "Не хватило писем" if missing_letters else "Сердца закончились"
 	U.label(m, Rect2(67, 58 if not missing_letters else 80, 346, 25), title, 17, U.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	var description := "Нужно %d письма, собрано: %d.\nПопробуйте этот участок снова." % [REQUIRED, bag] if missing_letters else "Очки: %d  ·  Марки: %d\n%s" % [score, stamps, "Рекорд: %d · Зон: %d" % [GameData.endless_best,_endless_region+1] if _endless else "Начните карту заново."]
+	var description := "Нужно %d письма, собрано: %d.\nПопробуйте этот участок снова." % [REQUIRED, bag] if missing_letters else "Очки: %d  ·  Марки: %d\n%s" % [score, stamps, "Рекорд: %d · Зон: %d · +%d монет" % [GameData.endless_best,_endless_region+1,GameData.run_earnings] if _endless else "Начните карту заново."]
 	U.label(m, Rect2(72, 84 if not missing_letters else 109, 336, 38 if not missing_letters else 45), description, 12, U.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	if not missing_letters:
 		_play_run_reaction("death")
@@ -893,7 +954,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			_next_dialogue()
 			get_viewport().set_input_as_handled()
 
+func _exit_tree() -> void:
+	if is_instance_valid(MusicManager): MusicManager.reset_tempo()
+
 func _stop_audio() -> void:
+	pet.hush()
 	for p in [voice, $CoinSfx, $HitSfx, player.get_node("JumpSfx")]:
 		if is_instance_valid(p):
 			p.stop()

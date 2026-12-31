@@ -12,6 +12,7 @@ const PAUSE_DUCK := 0.68
 
 var volume: float = DEFAULT_VOLUME
 var player: AudioStreamPlayer
+var _tempo := 1.0
 var _gain: float = 0.0
 var _music_bus_index: int = -1
 
@@ -78,9 +79,18 @@ func _target_gain() -> float:
 		return volume * VOICE_DUCK
 	return volume * PAUSE_DUCK if get_tree().paused else volume
 
+func set_run_speed(speed: float, start_speed: float) -> void:
+	# Gentle transport acceleration, only on the music stream. Endless
+	# speeds may be unbounded, but the music should remain listenable.
+	_tempo=1.0+0.16*clampf((speed-start_speed)/175.0,0.0,1.0)
+
+func reset_tempo() -> void:
+	_tempo=1.0
+
 func _process(delta: float) -> void:
 	if player == null:
 		return
+	player.pitch_scale = lerpf(player.pitch_scale,_tempo,1.0-exp(-delta*2.6))
 	var target := _target_gain()
 	# A short attack and slower recovery avoid jarring changes between lines.
 	var tau := 0.13 if target < _gain else 0.65

@@ -21,13 +21,13 @@ func _run() -> void:
 	cfg.set_value("checkpoint","state",{"route":2,"difficulty":1,"seed":1616,"x":13200.0,"delivered":2,"hearts":5,"score":109,"bag":1,"stamps":3,"hits":1,"letters":7,"ducks":2})
 	check(cfg.save("user://save.cfg")==OK,"v15 checkpoint fixture")
 	gd.load_save()
-	check(gd.can_resume(2) and gd.route_checkpoint.elapsed==90.0 and absf(gd.route_checkpoint.x-(80.0+gd.campaign_distance_at(90.0,1)))<0.1 and gd.route_checkpoint.score==109,"v15 checkpoint remapped preserving seed, reward and two completed addresses")
+	check(gd.can_resume(2) and gd.route_checkpoint.elapsed==60.0 and absf(gd.route_checkpoint.x-(80.0+gd.campaign_distance_at(60.0,1)))<0.1 and gd.route_checkpoint.score==109,"v15 checkpoint remapped preserving seed, reward and two completed addresses")
 	check(gd.route_checkpoint.hearts==3,"old rank bonus capped to difficulty")
 	gd.configure_run("story",2,false,true)
 	change_scene_to_file("res://scenes/main.tscn")
 	await frames(5)
 	game=current_scene
-	check(game.delivered==2 and game.hearts==3 and game.speed>235.0 and game.speed<245.0,"resumed 90s checkpoint at correct ramp speed")
+	check(game.delivered==2 and game.hearts==3 and game.speed>235.0 and game.speed<245.0,"resumed 60s checkpoint at correct ramp speed")
 	game._invulnerability=0
 	game._on_obstacle_hit(game.player)
 	check(game.hearts==2 and gd.route_checkpoint.hearts==2,"damage persisted immediately after checkpoint")
@@ -41,13 +41,13 @@ func _run() -> void:
 	game=current_scene
 	check(game.hearts==2,"reopening preserves remaining hearts")
 	game.player.position.x=game._goals[2]
-	game._campaign_elapsed=135.0
+	game._campaign_elapsed=90.0
 	game.bag=3
 	game._check_gate()
 	check(game.hearts==2 and game.delivered==3,"successful delivery does not refill hearts")
 	if game.status=="dialogue": game._skip_dialogue()
 	game.player.position.x=game._goals[3]
-	game._campaign_elapsed=180.0
+	game._campaign_elapsed=120.0
 	game.bag=0
 	game._check_gate()
 	check(game.status=="failed","missing letters offers retry")

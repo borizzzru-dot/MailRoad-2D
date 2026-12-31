@@ -3,6 +3,9 @@ extends Sprite2D
 ## change the gameplay collider. A single mobile-friendly atlas is mirrored
 ## around its central X pivot rather than loading a second mirrored texture.
 const RIGHT_ATLAS: Texture2D = preload("res://assets/sakura/sakura_v15.png")
+const Wardrobe := preload("res://scripts/core/wardrobe.gd")
+const DYE := preload("res://scripts/core/uniform.gdshader")
+var current_skin := "post"
 const CELL := 256
 const COLUMNS := 8
 const PIVOT := Vector2(128, 240)
@@ -40,8 +43,27 @@ func _ready() -> void:
 	scale = Vector2.ONE * sprite_scale
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_build_frames()
+	var progress := get_node_or_null("/root/GameData")
+	if progress != null:
+		apply_skin(progress.skin_id)
 	_show("idle", 0)
 	set_process(idle_preview)
+
+
+func apply_skin(id: String) -> void:
+	if id not in Wardrobe.SKINS or current_skin == id:
+		return
+	current_skin = id
+	if id == "post":
+		material = null
+		return
+	var swatch: Dictionary = Wardrobe.ITEMS[id]
+	var dye := ShaderMaterial.new()
+	dye.shader = DYE
+	dye.set_shader_parameter("shade", Color(swatch.shade))
+	dye.set_shader_parameter("mid", Color(swatch.mid))
+	dye.set_shader_parameter("highlight", Color(swatch.light))
+	material = dye
 
 
 func _build_frames() -> void:

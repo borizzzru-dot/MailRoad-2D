@@ -43,7 +43,7 @@ func _run() -> void:
 		check(absf(game.endless_speed_at(0)-175.0*multiplier)<0.001,"difficulty %d: initial speed preserved"%difficulty)
 		check(absf((game.endless_speed_at(60)-game.endless_speed_at(0))-126.0*multiplier)<0.001,"difficulty %d: exact doubled slope"%difficulty)
 		check(game.endless_speed_at(3600)>game.endless_speed_at(1800) and game.endless_speed_at(1800)>320*multiplier,"difficulty %d: no upper speed ceiling"%difficulty)
-		check(is_equal_approx(game.endless_batch_span(320.0*multiplier),510.0) and game.endless_batch_span(1500.0)>=1500.0*510.0/(320.0*multiplier),"difficulty %d: high speed keeps original reaction interval"%difficulty)
+		check(is_equal_approx(game.endless_batch_span(320.0*multiplier),425.0) and game.endless_batch_span(1500.0)>=1500.0*425.0/(320.0*multiplier),"difficulty %d: high speed preserves safe timing with 20%% more encounters"%difficulty)
 		game._stop_audio()
 	await launch(1)
 	var px: float=game.player.position.x

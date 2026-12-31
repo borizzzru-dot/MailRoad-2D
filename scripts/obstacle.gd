@@ -5,15 +5,19 @@ const ORIGINAL := [
 	[preload("res://assets/mailbox_a.png"), preload("res://assets/mailbox_b.png")],
 ]
 const EXTRAS := ["res://assets/obstacle_crate.png", "res://assets/obstacle_puddle.png", "res://assets/obstacle_barrier.png"]
-const SIZES := [Vector2(16, 28), Vector2(20, 13), Vector2(12, 24), Vector2(22, 24), Vector2(28, 8), Vector2(30, 22), Vector2(42, 72), Vector2(42,68)]
-const OFFSETS := [Vector2(0, -1), Vector2(0, 2), Vector2(0, -1), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, -23), Vector2(0,-21)]
-const ANIM_TIME := [0.35, 0.16, 0.5, 1.0, 1.0, 1.0, 1.0, 0.12]
+const SIZES := [Vector2(16, 28), Vector2(20, 13), Vector2(12, 24), Vector2(22, 24), Vector2(28, 8), Vector2(30, 22), Vector2(42, 72), Vector2(21,34), Vector2(29,10)]
+const OFFSETS := [Vector2(0, -1), Vector2(0, 2), Vector2(0, -1), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, -23), Vector2(0,-1), Vector2.ZERO]
+const ANIM_TIME := [0.35, 0.16, 0.5, 1.0, 1.0, 1.0, 1.0, 0.12, 0.08]
 
 var kind := 0
 var scored := false
 var ducked := false
 var hit_player := false
 var warned := false
+var feint := false
+var _spray := 0.0
+var _wheel := 0.0
+var _lead := 0.0
 var target_player: CharacterBody2D
 var _hawk_collidable := false
 var _hawk_dx := INF
@@ -36,11 +40,12 @@ func _ready() -> void:
 			if ResourceLoader.exists(path): _frames.append(load(path))
 		if _frames.is_empty(): _frames.append(ORIGINAL[0][0])
 		visual.texture = _frames[0]
-		visual.offset=Vector2(0,-15)
+		visual.scale=Vector2(0.5,0.5)
+		visual.offset=Vector2(0,-2)
 		visual.position=Vector2(110,-140)
 		shape_node.disabled=true
 		return
-	if kind == 6:
+	if kind == 6 or kind == 8:
 		visual.hide()
 		queue_redraw()
 		return
@@ -56,9 +61,18 @@ func _ready() -> void:
 			visual.scale = SIZES[kind] / _frames[0].get_size()
 	visual.texture = _frames[0]
 
+func splash() -> void:
+	if not GameData.reduced_motion: _spray=0.34
+
 func _physics_process(delta: float) -> void:
+	if _spray>0.0:
+		_spray=maxf(0.0,_spray-delta)
+		queue_redraw()
 	if kind == 7:
 		_update_hawk()
+	if kind == 8:
+		_wheel = fmod(_wheel + 17.0*delta, TAU)
+		queue_redraw()
 	if _frames.size() > 1:
 		_anim_t += delta
 		if _anim_t >= float(ANIM_TIME[kind]):
@@ -68,11 +82,38 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if _spray>0:
+		var t:=1.0-_spray/0.34
+		for i in 9:
+			var point:=Vector2(6+(i-5)*8*t,-3-(10+i%4*4)*4*t*(1.0-t))
+			draw_rect(Rect2(point,Vector2(2,3)),Color("#d2fcff") if i%2 else Color("#55c2ed"))
+	if kind == 8:
+		# A double kick deck, rubber wheels, turning spokes and brass trucks.
+		draw_rect(Rect2(-14,4,29,2), Color("#66213047"))
+		for x in [-10,10]:
+			draw_rect(Rect2(x-2,-3,4,5),Color("#34324a"))
+			draw_circle(Vector2(x,2),3.5,Color("#271e36"))
+			draw_circle(Vector2(x,2),2.3,Color("#f7bb64"))
+			draw_line(Vector2(x,2), Vector2(x,2)+Vector2.from_angle(-_wheel)*2,Color("#913c47"),1.0)
+		var deck := PackedVector2Array([Vector2(-18,-7),Vector2(-13,-4), Vector2(13,-4),Vector2(18,-7)])
+		draw_polyline(deck, Color("#362a48"), 6)
+		draw_polyline(deck, Color("#e84868"), 3)
+		draw_line(Vector2(-11,-5), Vector2(8,-5), Color("#ffe290"),1)
+		for x in [-7,-2,3]: draw_line(Vector2(x,-4),Vector2(x+2,-2),Color("#fff2bd"),1)
+		if not GameData.reduced_motion:
+			draw_line(Vector2(21,-5), Vector2(30+sin(_wheel)*3,-5), Color("#ffefb8"),1)
+			draw_line(Vector2(18,0), Vector2(24,0), Color("#f3cd80"),1)
+		return
 	if kind == 7:
-		if _hawk_dx>80 and _hawk_dx<385:
-			var c:=Color(0.98,0.84,0.60,0.64)
-			draw_line(visual.position+Vector2(35,-25),visual.position+Vector2(63,-43),c,1.0)
-			draw_line(visual.position+Vector2(40,-19),visual.position+Vector2(72,-38),c,1.0)
+		var near := clampf(1.0 + visual.position.y/155.0,0.0,1.0)
+		var w := 8.0 + near*9.0
+		var shadow := Vector2(visual.position.x,40.0)
+		draw_rect(Rect2(shadow-Vector2(w,1),Vector2(2*w,2)),Color(0.12,0.09,0.22,0.30+near*0.35))
+		draw_rect(Rect2(shadow-Vector2(w*0.55,2),Vector2(w*1.1,4)),Color("#60252440"))
+		if _hawk_dx>80 and _hawk_dx<385 and not GameData.reduced_motion:
+			var c:=Color(0.98,0.84,0.60,0.7)
+			draw_line(visual.position+Vector2(15,-12),visual.position+Vector2(29,-21),c,1.0)
+			draw_line(visual.position+Vector2(20,-8),visual.position+Vector2(32,-16),c,1.0)
 		return
 	if kind==5:
 		# Small plaque mounted above the ground barricade, outside its hitbox.
@@ -107,9 +148,11 @@ func _update_hawk() -> void:
 	if _hawk_dx < -45.0:
 		var leave:=clampf((-_hawk_dx-45.0)/160.0,0.0,1.0)
 		bird_pos=Vector2(-85.0*leave,-100.0*leave)
+	if feint:
+		bird_pos.y -= 22.0 + 28.0 * (1.0-smoothstep(0.0,100.0,absf(_hawk_dx)))
 	visual.position=bird_pos
 	shape_node.position=bird_pos+OFFSETS[7]
-	var collidable:=_hawk_dx<=115.0 and _hawk_dx>=-45.0
+	var collidable:=not feint and _hawk_dx<=115.0 and _hawk_dx>=-45.0
 	if collidable!=_hawk_collidable:
 		_hawk_collidable=collidable
 		shape_node.set_deferred("disabled",not collidable)
@@ -129,3 +172,10 @@ func endless_contact_rect() -> Rect2:
 	# Use that exact low-pass box independently of graphics/deferred physics.
 	var size: Vector2 = SIZES[kind]
 	return Rect2(position+OFFSETS[kind]-size*0.5,size)
+
+# Relative motion means a board meets the runner at the planned safe
+# encounter, irrespective of acceleration, pause or floating origin.
+func roll_before_step(runner_x: float) -> void:
+	var target := position.x - _lead
+	_lead = clampf((target-runner_x)*0.26,-85.0,112.0)
+	position.x = target + _lead

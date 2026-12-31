@@ -4,7 +4,7 @@ on:
     inputs:
       tag:
         description: Тег тестируемого черновика релиза
-        default: v17.0
+        default: v18.0
         required: true
         type: string
 permissions:
@@ -47,8 +47,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsSL --retry 3 https://github.com/borizzzru-dot/MailRoad-2D/releases/download/v16.0/MailRoad-v16.0.apk -o candidate/previous-v16.apk
-          echo '20629de27c29d035b950fc1fc87a2a904f096687c988b9183f2b5e56fe08a192  candidate/previous-v16.apk' | sha256sum -c -
+          curl -fsSL --retry 3 https://github.com/borizzzru-dot/MailRoad-2D/releases/download/v17.0/MailRoad-v17.0.apk -o candidate/previous-v17.apk
+          echo '5be1ec9a9d1b590a8a1629128dfeda59c560dfec063874153aa959f27899448e  candidate/previous-v17.apk' | sha256sum -c -
       - name: Проверить подпись, пакет и выравнивание
         shell: bash
         run: |
@@ -77,7 +77,7 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
-          script: python3 tools/android_release_smoke.py candidate/MailRoad-${{ inputs.tag }}.apk candidate/previous-v16.apk
+          script: python3 tools/android_release_smoke.py candidate/MailRoad-${{ inputs.tag }}.apk candidate/previous-v17.apk
       - name: Сохранить доказательства проверки
         if: always()
         uses: actions/upload-artifact@v4

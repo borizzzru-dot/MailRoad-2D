@@ -1,4 +1,7 @@
 extends Node2D
+const Pet := preload("res://scripts/pet.gd")
+const Wardrobe := preload("res://scripts/core/wardrobe.gd")
+var _home_pet: Pet
 const U := preload("res://scripts/core/ui_style.gd")
 const SAKURA_PREVIEW := preload("res://scripts/sakura_visual.gd")
 ## Tap points are authored in the neutral 256px sprite's atlas coordinates.
@@ -42,6 +45,9 @@ func _ready() -> void:
 
 func _clear(screen: String, show_avatar: bool = false) -> void:
 	_stop_reaction()
+	if is_instance_valid(_home_pet):
+		_home_pet.hush()
+		_home_pet = null
 	_reaction_caption = null
 	_reaction_card = null
 	_reaction_marker = null
@@ -55,6 +61,12 @@ func _clear(screen: String, show_avatar: bool = false) -> void:
 
 func _show_home() -> void:
 	_clear("home", true)
+	avatar.apply_skin(GameData.skin_id)
+	_home_pet = Pet.new()
+	_home_pet.name = "HomePet"
+	chrome.add_child(_home_pet)
+	_home_pet.position = Vector2(52,237)
+	_home_pet.configure(GameData.pet_id, "menu")
 	U.panel(chrome, Rect2(13, 13, 185, 55), Color(0.06, 0.14, 0.21, 0.90))
 	U.label(chrome, Rect2(23, 16, 165, 26), "ДОРОГА ПИСЕМ", 18, U.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	U.label(chrome, Rect2(18, 43, 175, 17), "История Сакуры", 11, U.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
@@ -75,9 +87,105 @@ func _show_home() -> void:
 	U.label(chrome, Rect2(220, 122, 232, 18), "10 местностей · рекорд %d" % GameData.endless_best, 10, U.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	U.button(chrome, Rect2(218, 143, 116, 33), "Как играть", _show_help, false, 12)
 	U.button(chrome, Rect2(338, 143, 116, 33), "Настройки", _show_settings, false, 12).name = "SettingsButton"
-	U.button(chrome, Rect2(218, 182, 236, 34), "Выход", _show_exit, false, 12).name = "ExitButton"
-	U.label(chrome, Rect2(224, 218, 224, 17), "Опыт: %d · Доставок: %d" % [GameData.xp,GameData.total_deliveries], 10, U.MUTED,HORIZONTAL_ALIGNMENT_CENTER)
-	U.label(chrome, Rect2(224, 236, 224, 16), "Версия %s" % ProjectSettings.get_setting("application/config/version"), 9, U.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	U.button(chrome, Rect2(218,182,236,34), "Магазин скинов и питомцев", _show_shop, false, 13).name = "ShopButton"
+	U.button(chrome, Rect2(378,221,76,31), "Выход", _show_exit, false, 11).name = "ExitButton"
+	U.label(chrome, Rect2(218,219,155,17), "Опыт: %d · Доставок: %d" % [GameData.xp,GameData.total_deliveries], 9, U.MUTED,HORIZONTAL_ALIGNMENT_CENTER)
+	U.label(chrome, Rect2(218,236,155,16), "v%s · %s" % [ProjectSettings.get_setting("application/config/version"),Wardrobe.coins_text(GameData.coins)], 9, U.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+
+# A miniature sunset postcard behind the fitting preview. Static pixel bands
+# and silhouettes are drawn once, with no viewport, timer or extra textures.
+class ShopPostcard extends Node2D:
+	func _draw() -> void:
+		for i in 22:
+			draw_rect(Rect2(2,6+i*6,167,6), Color("#35546a").lerp(Color("#f6b994"), i/21.0))
+		draw_circle(Vector2(39,54),19,Color("#ffe3aa"))
+		for p in [Vector2(14,48),Vector2(37,64),Vector2(128,34)]:
+			draw_rect(Rect2(p.x,p.y,31,2),Color("#ffe8cc"))
+			draw_rect(Rect2(p.x+7,p.y-2,15,2),Color("#ffe8cc"))
+		draw_colored_polygon(PackedVector2Array([Vector2(2,106),Vector2(54,72),Vector2(133,114),Vector2(169,80),Vector2(169,140),Vector2(2,140)]), Color("#65678a"))
+		for i in 15:
+			var h := 15 + (i*29)%23
+			draw_rect(Rect2(3+i*11,140-h,11,h),Color("#354460"))
+			for j in 3:
+				if (i+j)%3:
+					draw_rect(Rect2(6+i*11,144-h+j*4,4,2),Color("#efc088"))
+		draw_rect(Rect2(2,139,167,3),Color("#ffe7c0"))
+		draw_rect(Rect2(2,142,167,10),Color("#ad7f79"))
+
+func _show_shop(tab: String = "skin", preview: String = "", failed: bool = false) -> void:
+	_clear("shop")
+	var skins := tab == "skin"
+	var equipped: String = GameData.skin_id if skins else GameData.pet_id
+	var selected := preview if not preview.is_empty() else equipped
+	var item: Dictionary = Wardrobe.ITEMS[selected]
+	U.panel(chrome, Rect2(12,10,456,250))
+	U.button(chrome, Rect2(23,18,68,30), "Назад", _show_home, false, 11)
+	U.label(chrome, Rect2(102,17,220,31), "Магазин", 17, U.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	U.label(chrome, Rect2(324,19,128,28), Wardrobe.coins_text(GameData.coins), 12, U.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	var display := U.panel(chrome, Rect2(23,55,171,158), Color("#35546a"))
+	display.add_child(ShopPostcard.new())
+	var model := SAKURA_PREVIEW.new()
+	model.name = "Fitting"
+	model.idle_preview = not GameData.reduced_motion
+	model.sprite_scale = 0.70 if skins else 0.56
+	model.position = Vector2(105 if skins else 119,148)
+	display.add_child(model)
+	model.apply_skin(selected if skins else GameData.skin_id)
+	var dog := Pet.new()
+	dog.name = "PetPreview"
+	display.add_child(dog)
+	dog.position = Vector2(45 if skins else 51,149)
+	dog.scale = Vector2.ONE * (1.0 if skins else 1.55)
+	dog.configure(GameData.pet_id if skins else selected, "shop")
+	dog.set_process(not GameData.reduced_motion)
+	U.label(chrome, Rect2(20,218,177,16), "Маршрут: +12 монет", 10, U.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	U.label(chrome, Rect2(20,234,177,16), "Безлимит: 1 за 10 очков", 10, U.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	U.button(chrome, Rect2(203,55,123,28), "Скины", _show_shop.bind("skin"), skins, 12).name = "SkinsTab"
+	U.button(chrome, Rect2(331,55,125,28), "Питомцы", _show_shop.bind("pet"), not skins, 12).name = "PetsTab"
+	var options := Wardrobe.SKINS if skins else Wardrobe.PETS
+	var step := 32 if skins else 43
+	for i in options.size():
+		var id: String = options[i]
+		var row: Dictionary = Wardrobe.ITEMS[id]
+		var focus := selected == id
+		var h := step - 4
+		var button := U.button(chrome, Rect2(203,88+step*i,253,h), "", _show_shop.bind(tab,id), focus)
+		button.name = "Item_" + id
+		button.accessibility_name = row.title
+		if skins:
+			for j in 3:
+				var swatch := ColorRect.new()
+				swatch.color = Color(row[["shade","mid","light"][j]])
+				swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				swatch.position = Vector2(9+j*8,7)
+				swatch.size = Vector2(8,14)
+				button.add_child(swatch)
+		else:
+			var icon := Pet.new()
+			button.add_child(icon)
+			icon.configure(id,"shop")
+			icon.position = Vector2(23,32)
+			icon.scale = Vector2.ONE * 0.60
+			icon.set_process(false)
+		var status := "Выбрано" if id == equipped else ("Куплено" if id in GameData.owned else Wardrobe.coins_text(row.cost))
+		U.label(button, Rect2(42,0,134,h), row.title, 11, U.DARK if focus else U.TEXT)
+		U.label(button, Rect2(177,0,68,h), status, 10, U.DARK if focus else U.MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	var action := "Выбрать"
+	var disabled := false
+	if failed:
+		action = "Сбой записи · повторить"
+	elif selected == equipped:
+		action = "Уже выбрано"
+		disabled = true
+	elif selected not in GameData.owned:
+		disabled = GameData.coins < item.cost
+		action = "Нужно ещё: " + Wardrobe.coins_text(item.cost - GameData.coins) if disabled else "Купить и выбрать · " + Wardrobe.coins_text(item.cost)
+	var confirm := U.button(chrome, Rect2(203,219,253,32), action, _choose_item.bind(tab,selected), true, 12)
+	confirm.name = "ShopAction"
+	confirm.disabled = disabled
+
+func _choose_item(tab: String, id: String) -> void:
+	_show_shop(tab, id, not GameData.buy_or_equip(id))
 
 func _zone_at(point: Vector2) -> String:
 	# No camera is present in this scene. Inverse canvas transform accounts
@@ -146,8 +254,13 @@ func _input(event: InputEvent) -> void:
 		point = event.position
 	else:
 		return
+	if is_instance_valid(_home_pet) and _home_pet.tap(point):
+		_stop_reaction()
+		get_viewport().set_input_as_handled()
+		return
 	var zone := _zone_at(point)
 	if not zone.is_empty():
+		_home_pet.hush()
 		_react_to_tap(zone,point)
 		get_viewport().set_input_as_handled()
 
@@ -172,7 +285,7 @@ func _show_routes() -> void:
 		var is_locked := i > GameData.unlocked
 		U.label(card, Rect2(7, 1, 200, 17), "%d. %s" % [i + 1,d.name], 12, U.GOLD)
 		U.label(card, Rect2(7, 18, 200, 14), "%s · %s" % [d.district,d.weather],9,U.MUTED)
-		U.label(card, Rect2(7,32,200,13), "%s  •  %d оч.  •  3 мин" % [_medal_text(GameData.medals[i])+(" +★" if GameData.quest_medals[i] else ""),GameData.records[i]],9,U.TEXT)
+		U.label(card, Rect2(7,32,200,13), "%s  •  %d оч.  •  2 мин" % [_medal_text(GameData.medals[i])+(" +★" if GameData.quest_medals[i] else ""),GameData.records[i]],9,U.TEXT)
 		var b := U.button(card,Rect2(7,49,200,27),"Закрыто" if is_locked else ("Продолжить" if GameData.can_resume(i) else "В путь"),_start_route.bind(i),not is_locked,11)
 		b.disabled = is_locked
 		b.name = "Route%d" % (i+1)
@@ -234,10 +347,10 @@ func _show_help() -> void:
 	_clear("help")
 	_header("Как играть", "Сюжетные маршруты и безлимитный мир со сменой погоды.", _show_home)
 	U.panel(chrome, Rect2(24, 70, 431, 175), Color("#284d5d"))
-	U.label(chrome, Rect2(36, 73, 407, 40), "Прыжок: коснитесь экрана или нажмите Пробел / ↑. Зажмите дольше для высокого прыжка.", 12)
+	U.label(chrome, Rect2(36, 73, 407, 40), "Прыжок: коснитесь экрана или нажмите Пробел / ↑. Перепрыгивайте скейты. На луже можно поскользнуться!", 12)
 	U.label(chrome, Rect2(36, 116, 407, 37), "Собирайте конверты. У золотого почтового ящика письма отправятся адресату автоматически.", 12)
-	U.label(chrome, Rect2(36, 155, 407, 34), "Пригнитесь (↓ / S) под шлагбаумом или при пикировании ястреба. Четыре доставки открывают новый маршрут.", 12)
-	U.label(chrome, Rect2(36, 192, 407, 42), "Сюжет: 3 мин бега без пауз на диалоги. Сердца (4/3/2) не восполняются. В безлимите меняются районы, погода и скорость.", 11, U.MUTED)
+	U.label(chrome, Rect2(36, 155, 407, 34), "Пригнитесь (↓ / S) под шлагбаумом или при атаке ястреба. Следите за его тенью на дороге.", 12)
+	U.label(chrome, Rect2(36, 192, 407, 42), "Сюжет: 2 мин бега без пауз на диалоги. Сердца (4/3/2) не восполняются. В безлимите меняются районы, погода и скорость.", 11, U.MUTED)
 
 func _show_settings() -> void:
 	_clear("settings")
@@ -394,6 +507,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		_go_back()
 	elif what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_instance_valid(_home_pet): _home_pet.hush()
 		_stop_reaction()
 
 func _unhandled_input(event: InputEvent) -> void:

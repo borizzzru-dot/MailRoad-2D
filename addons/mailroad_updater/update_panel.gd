@@ -12,7 +12,7 @@ var _phase: String = ""
 var _elapsed := 0.0
 
 func _ready() -> void:
-	version_label.text = "Версия: " + str(ProjectSettings.get_setting("application/config/version", "17.0"))
+	version_label.text = "Версия: " + str(ProjectSettings.get_setting("application/config/version", "18.0"))
 	main_button.pressed.connect(_main)
 	secondary_button.pressed.connect(_secondary)
 	if Engine.has_singleton("MailRoadUpdater"):

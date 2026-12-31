@@ -40,7 +40,7 @@ ROLES = {
     "Садовник": ("tera", "ru_m5"),          # deliberate, conversational gardener
     "Смотритель": ("tera", "ru_m1"),      # steady caretaker
     "Пассажирка": ("dialogs", 1),         # Sveta, emotional revelation
-    "Пекарь": ("tera", "ru_m5"),          # bright, brisk baker
+    "Пекарь": ("tera", "ru_f2"),          # the woman in the market portrait
     "Врач": ("tera", "ru_f2"),             # gentle and measured doctor
     "Капитан": ("tera", "ru_m1"),          # more deliberate captain
     "Мэр": ("tera", "ru_m1"),             # measured speech, repeated timbre

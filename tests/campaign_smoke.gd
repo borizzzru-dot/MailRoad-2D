@@ -124,7 +124,7 @@ func _run() -> void:
 			print("Failure state: ", game.status, " x=",game.player.position.x," bag=",game.bag," delivered=",game.delivered)
 			quit(1)
 			return
-		check(absf(game._campaign_elapsed-180.0)<0.04 and game.mail_collected==16,"chapter %d exactly 180 active seconds and all 16 letters"%[chapter+1])
+		check(absf(game._campaign_elapsed-120.0)<0.04 and game.mail_collected==16,"chapter %d exactly 120 active seconds and all 16 letters"%[chapter+1])
 		check(game.speed>=299.9 and game.speed<=300.1,"chapter %d normal 180→300 speed ramp"%[chapter+1])
 		check(gd.medals[chapter] > 0 and gd.records[chapter] > 0, "chapter %d score/medal saved" % (chapter+1))
 		check(gd.quest_medals[chapter], "chapter %d optional objective completed" % (chapter+1))
@@ -160,7 +160,7 @@ func _run() -> void:
 	await wait_frames(5)
 	game = current_scene
 	game.player.position.x = game._goals[0]
-	game._campaign_elapsed=45.0
+	game._campaign_elapsed=30.0
 	game.bag = 3
 	game._check_gate()
 	check(game.delivered == 1, "checkpoint records first successful delivery")
@@ -168,7 +168,7 @@ func _run() -> void:
 	var checkpoint_x: float = game._checkpoint.x
 	var checkpoint_score: int = game._checkpoint.score
 	game.player.position.x = game._goals[1]
-	game._campaign_elapsed=90.0
+	game._campaign_elapsed=60.0
 	game.bag = 0
 	game._check_gate()
 	check(game.status == "failed" and game.delivered == 1, "insufficient letters fails next gate, no duplicate delivery")

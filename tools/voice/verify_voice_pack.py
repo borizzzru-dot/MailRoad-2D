@@ -34,6 +34,13 @@ def check(project: Path):
         from verify_menu_voice_pack import check as check_menu
         check_menu(project)
     assert {r['id']+'.ogg' for r in rows}==expected, 'manifest IDs differ'
+    # Both baker portraits in the market have a female character. Check all
+    # alternate lines as well as the production cast, not just the first clip.
+    bakery = [r for r in rows if r['персонаж']=='Пекарь']
+    assert [r['id'] for r in bakery]==['c5_02','c5_05','c5_07']
+    assert all(r['голос']=='ru_f2' for r in bakery), 'market baker voice mismatch'
+    cast = json.loads((project/'tools/voice/cast_v15.json').read_text())
+    assert cast['roles']['Пекарь']==['tera','ru_f2']
     sizes=0; total=0.0; exact=0
     for i, (row,(role, text)) in enumerate(zip(rows,legacy_entries)):
         assert (row['персонаж'],row['текст'])==(role,text), row['id']+' wrong campaign role/text'

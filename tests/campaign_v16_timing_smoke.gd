@@ -41,7 +41,7 @@ func dispatch(chapter: int,difficulty: int) -> void:
 		elif entry.kind=="hazard":
 			hazard_count+=1
 			if entry.obstacle==Layout.HAWK: hawk_count+=1
-	check(mail_count==16 and hazard_count>=60 and hazard_count<=68 and hawk_count>=4,"district %d: %d letters, %d hazards, %d hawks"%[chapter+1,mail_count,hazard_count,hawk_count])
+	check(mail_count==16 and hazard_count==[48,51,54][chapter%3] and hawk_count>=4,"district %d: %d letters, %d hazards, %d hawks"%[chapter+1,mail_count,hazard_count,hawk_count])
 	var initial_hearts: int=game.hearts
 	var previous_speed: float=game.speed
 	var last_gate:=0
@@ -59,10 +59,10 @@ func dispatch(chapter: int,difficulty: int) -> void:
 		previous_speed=game.speed
 		if game.delivered>last_gate:
 			last_gate=game.delivered
-			check(absf(game._campaign_elapsed-float(last_gate)*45.0)<0.10,"delivery %d at active %.3fs"%[last_gate,game._campaign_elapsed])
+			check(absf(game._campaign_elapsed-float(last_gate)*30.0)<0.10,"delivery %d at active %.3fs"%[last_gate,game._campaign_elapsed])
 		await frames(1)
 	check(game.status=="result" and game.delivered==4 and game.mail_collected==16,"district %d completes all deliveries and exact letters"%[chapter+1])
-	check(absf(game._campaign_elapsed-180.0)<0.03 and absf(game.speed-gd.CAMPAIGN_FINAL_SPEEDS[difficulty])<0.1,"district %d exactly 180 active sec, final speed %.2f"%[chapter+1,game.speed])
+	check(absf(game._campaign_elapsed-120.0)<0.03 and absf(game.speed-gd.CAMPAIGN_FINAL_SPEEDS[difficulty])<0.1,"district %d exactly 120 active sec, final speed %.2f"%[chapter+1,game.speed])
 	check(game.hearts<=initial_hearts and initial_hearts==[4,3,2][difficulty],"difficulty hearts never exceed starting count")
 	game._stop_audio()
 func _run() -> void:
