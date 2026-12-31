@@ -197,7 +197,19 @@ def frame(i):
         u=max(0,(52-column)/52)
         dy=round(9*u*sin(2*TAU*t+u*1.6-1.1))
         head.alpha_composite(crown.crop((column,0,column+1,crown.height)),(column+6,10+dy))
-    head=head.rotate(2*sin(2*TAU*t-.7),Image.Resampling.NEAREST,center=(80,40))
+    # The runner keeps a relaxed, happy expression, painted in face
+    # coordinates so the smile and catchlights move with her chin.
+    face=ImageDraw.Draw(head)
+    face.ellipse((83,60,89,62),'#ffb89f')
+    face.line([(84,61),(87,61)],'#ff967f')
+    face.point((85,60),'#ffdfbb')
+    face.rectangle((86,54,87,55),'#e0fcff')
+    face.point((89,57),'#73ddff')
+    face.polygon([(89,65),(91,66),(95,65),(94,68),(92,69),(90,67)],fill='#9b4751')
+    face.line([(91,66),(93,66)],fill='#fff8e4')
+    face.line([(92,68),(93,68)],fill='#ff8980')
+    face.point((89,65),'#bf6960')
+    head=head.rotate(4.0+1.35*sin(2*TAU*t-.7),Image.Resampling.NEAREST,center=(80,40))
     final.alpha_composite(head,(round(hx-74+spring(t)[1]*74),round(hy-127)))
     return final
 if __name__=='__main__':
