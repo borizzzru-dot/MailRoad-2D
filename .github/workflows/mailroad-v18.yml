@@ -1,0 +1,42 @@
+name: Mail Road 18 • проверенный выпуск
+on:
+  push:
+    branches: [ops/publish-mailroad-v18]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE: 3495eb6b92632849dc8961525fae30e0530030df
+      VERIFY: 70f36bcfbf9ba987fe1f10b8b8522180351ea2ad
+      QA: '52919376407'
+      EXPECTED: db794c5494da507b0e5667ba34ed1867be1de07b37a1e8b3b5b08dfb490f0f7b
+    steps:
+      - name: Только проверенные исходники и подписанная сборка
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/candidate/v18-companions" --jq .object.sha)" = "$SOURCE"
+          test "$(gh api "repos/$GH_REPO/actions/runs/$QA" --jq '.head_sha+":"+.conclusion')" = "$VERIFY:success"
+          test "$(gh api "repos/$GH_REPO/actions/runs/$QA/jobs" --jq '[.jobs[]|select(.conclusion=="success")]|length')" = 3
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v17.0
+          gh run download "$QA" --repo "$GH_REPO" -n MailRoad-v18-signed -D dist
+          cd dist
+          echo "$EXPECTED  MailRoad-v18.0.apk" | sha256sum -c -
+          sha256sum -c MailRoad-v18.0.sha256
+          jq -e --arg sha "$EXPECTED" '.schema==1 and .versionCode==18 and .versionName=="18.0" and .apk=="MailRoad-v18.0.apk" and .sha256==$sha and .packageName=="com.example.mailroad" and .signerSha256=="6e925fc6a2a2ffe8c18d6902eeb49fe9fece017ac239442ec4604aef858d6036"' MailRoad-v18.0.json
+          gh release create v18.0 --repo "$GH_REPO" --target "$SOURCE" --draft --title 'Mail Road 18.0 • Сакура и Снежок' --notes 'Снежок бежит рядом с Сакурой. В меню нажмите на щенка, чтобы он залаял. В магазине четыре наряда и три питомца за игровые монеты. Маршруты по две минуты, встречные скейтборды, лужи со скольжением, ястребы с тенью и ложными заходами, короткие склоны на сложном уровне. Плавная смена времени суток и темпа музыки. Переделаны бег и жесты Сакуры, фасады Москвы и Йошкар-Олы. Обновлены три реплики пекаря.' MailRoad-v18.0.apk MailRoad-v18.0.json MailRoad-v18.0.sha256
+          gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[]|select(.tag_name=="v18.0")|{assets:.assets,isDraft:.draft,targetCommitish:.target_commitish}' > /tmp/check.json
+          jq -e --arg sha "$SOURCE" '.isDraft and .targetCommitish==$sha and (.assets|length)==3' /tmp/check.json
+          for f in MailRoad-v18.0.apk MailRoad-v18.0.json MailRoad-v18.0.sha256;do
+            h=$(sha256sum "$f"|cut -d' ' -f1)
+            jq -e --arg f "$f" --arg d "sha256:$h" 'any(.assets[]; .name==$f and .digest==$d and .state=="uploaded")' /tmp/check.json
+          done
+          gh release edit v18.0 --repo "$GH_REPO" --target "$SOURCE" --draft=false --latest
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v18.0
+          curl -fsSL --retry 3 "https://github.com/$GH_REPO/releases/download/v18.0/MailRoad-v18.0.apk" -o /tmp/public.apk
+          echo "$EXPECTED  /tmp/public.apk" | sha256sum -c -
