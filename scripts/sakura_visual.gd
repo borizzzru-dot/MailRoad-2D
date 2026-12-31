@@ -159,7 +159,7 @@ func advance_ground(delta: float, speed: float) -> void:
 	if _advance_emotion(delta):
 		return
 	var running := absf(speed) > 0.01
-	var duration := (0.66 / RUN_COUNT) / clampf(sqrt(absf(speed) / 180.0), 0.75, 1.30) if running else 0.090
+	var duration := (0.64 / RUN_COUNT) / clampf(sqrt(absf(speed) / 180.0), 0.75, 1.30) if running else 0.090
 	_advance_loop(delta, "run" if running else "idle", duration)
 
 

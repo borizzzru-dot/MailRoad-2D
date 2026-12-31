@@ -22,29 +22,24 @@ crown=src.crop((1792+56,256+30,1792+164,256+96))
 def curve(p):
     a=np.array(p)
     return CubicSpline(a[:,0],a[:,1:],bc_type='periodic')
-# Side-view relaxed running, keyed by the passing leg rather than
-# extending the lower leg towards a distant target. Each tuple is:
-# phase, knee angle from vertical (degrees), ankle X, ankle height, shoe pitch.
-# At maximum recovery the heel stays well below the bag. At mid-swing
-# the shin trails the knee. The ball of the foot rolls off after stance.
-CONTACT=.295
-foot_path=curve([
-    (0, 29, 19,230,-.08),
-    (.07, 27, 4,230,.015),
-    (.15,18,-13,230,.13),
-    (.23,1,-30,224,.39),
-    (CONTACT,-14,-44,220,.72),
-    (.365,-26,-58,209,1.02),
-    (.434,-29,-64,194,1.24),
-    (.495,-23,-60,184,1.30),
-    (.565,-10,-51,184,1.26),
-    (.63,5,-39,192,1.06),
-    (.705,22,-23,203,.76),
-    (.773,35,0,211,.52),
-    (.83,39,20,216,.25),
-    (.89,37,33,219,-.04),
-    (.945,33,30,224,-.15),
-    (1,29,19,230,-.08)])
+# Eight reference beats, mirrored to face right. The first pole is
+# suspension; the second is heel strike, third compression, fourth toe
+# off. The opposite leg repeats them four beats later. Channel values
+# are local to this runner's proportions, NOT images from the reference.
+# thigh & shin angles from down, shoe tilt, upper arm & forearm angles
+# from forward, shoulder excursion from hip, shoulder drop.
+def loop(values):
+    return curve([(i/8,*v) for i,v in enumerate(values+[values[0]])])
+joints=loop([
+ (68,-7,.06, 2.97,1.70, -6,-54),
+ (36,10,-.26, 2.82,1.34,-4,-54),
+ (21,-17,.01, 2.22,.77,5,-54),
+ (-17,-34,.83, .93,-.46,16,-54),
+ (-23,-83,1.63, .57,-1.22,18,-55),
+ (-11,-112,1.93, .98,-.67,13,-54),
+ (29,-87,1.48, 1.61,.62,9,-54),
+ (49,-65,1.15, 2.55,.96,-4,-54)])
+spring=loop([(138, .245),(145,.232),(152,.167),(144,.16)]*2)
 def lerp(a,b,t):return a+(b-a)*t
 def add(a,b):return (a[0]+b[0],a[1]+b[1])
 def at(a,angle,r):return (a[0]+r*cos(angle),a[1]+r*sin(angle))
@@ -71,15 +66,17 @@ def rot(p,theta,origin):
     return origin[0]+x*cos(theta)-y*sin(theta),origin[1]+x*sin(theta)+y*cos(theta)
 def hip_height(t):
     # Two compressions per stride; extension and aerial lift are distinct.
-    return 145.7+4.35*cos(2*TAU*(t-.106))
+    return spring(t)[0]
 def leg(t,near,hip):
-    swing,x,y,tilt=foot_path(t)
+    swing,shin,tilt=joints(t)[:3]
+    knee=at(hip,pi/2-swing*pi/180,43.5)
+    ax,y=at(knee,pi/2-shin*pi/180,47.5)
     shoe=[(-8,-5),(-1,-5),(5,-2),(10,1),(17,2),(19,5),(17,9),(7,9),(0,8),(-1,9),(-8,9),(-9,5)]
     sole=max(rot(p,tilt,(0,0))[1] for p in shoe)
     # Ease down into contact rather than snapping the shoe to the ground.
-    y=238.8-sole if t<CONTACT else min(y,238.8-sole)
-    ankle=(HIP+x,y)
-    knee=at(hip,pi/2-swing*pi/180,43.5)
+    if .125 <= t <= .375:
+        y=238.8-sole
+    ankle=(ax,min(y,238.8-sole))
     # Key light from the upper right; near and far limbs remain distinct.
     edge,skin,mid,hi=('#6f4050','#cd806f','#f4b690','#ffe1bf') if near else ('#563944','#a56359','#cc8b77','#e8ad93')
     outline,sock,bright,shade=('#545976','#dde3ef','#fffefa','#a2b2ce') if near else ('#414668','#95a3bc','#c7d4e2','#79869e')
@@ -105,9 +102,7 @@ def leg(t,near,hip):
     return ankle,knee
 def arm(t,near,base):
     # Opposite the stepping leg. Wrists follow the elbow with a small lag.
-    wave=cos(TAU*(t+.044))
-    a=1.915+.66*wave
-    b=-.30+.54*cos(TAU*(t-.024))
+    a,b=joints(t)[3:5]
     elbow=at(base,a,32)
     hand=at(elbow,b,31)
     linec='#0a1b36'; dark='#102844' if near else '#101d37'
@@ -139,12 +134,11 @@ def frame(i):
     dr=ImageDraw.Draw(out)
     wave=cos(t*TAU);rhythm=sin(2*TAU*t)
     hx=HIP+1.3*sin(TAU*t);hy=hip_height(t)
-    def tr(x,y):return hx+x-y*.18,hy+y
+    def tr(x,y):return hx+x-y*spring(t)[1],hy+y
     def shape(pts,c,edge=None,w=1):poly([tr(*p) for p in pts],c,edge,w)
     def path(pts,c,w=1):line([tr(*p) for p in pts],c,w)
-    ax=hx+8-4*wave
-    shoulder=(ax,hy-52)
-    arm((t+.5)%1,False,(hx+9+4*wave,hy-52))
+    shoulder=add((hx,hy),joints(t)[5:7])
+    arm((t+.5)%1,False,add((hx,hy),joints((t+.5)%1)[5:7]))
     leg((t+.5)%1,False,(hx+2,hy))
     leg(t,True,(hx-1,hy))
     # Pleated skirt follows the pelvis, lifted at the back in flight.
@@ -178,6 +172,10 @@ def frame(i):
     leather([(-1,-3),(5,-3),(5,4),(-1,4)],'#edb957','#522c2f')
     shape([(-9,-56),(-11,-65),(10,-65),(10,-54),(4,-50)],'#132a45','#13203b')
     path([(9,-65),(9,-55),(3,-52)],'#ffcb76',1.5)
+    # Wrapping shoulder seam follows the rib cage on the backswing.
+    if shoulder[0]<hx+1:
+        line([tr(0,-54),shoulder],'#162e49',15)
+        line([tr(0,-56),add(shoulder,(0,-3))],'#29567b',6)
     arm(t,True,shoulder)
     # A pinned ponytail root. The travelling wave only moves the loose tip.
     final=out.resize((256,256),Image.Resampling.LANCZOS)
@@ -186,18 +184,18 @@ def frame(i):
     head=Image.new('RGBA',(124,80))
     for column in range(crown.width):
         u=max(0,(52-column)/52)
-        dy=round(6*u*sin(2*TAU*t+u*2.1))
+        dy=round(9*u*sin(2*TAU*t+u*1.6-1.1))
         head.alpha_composite(crown.crop((column,0,column+1,crown.height)),(column+6,10+dy))
-    head=head.rotate(1.25*sin(2*TAU*t-.7),Image.Resampling.NEAREST,center=(80,40))
-    final.alpha_composite(head,(round(hx-62+1.2*wave),round(hy-127)))
+    head=head.rotate(2*sin(2*TAU*t-.7),Image.Resampling.NEAREST,center=(80,40))
+    final.alpha_composite(head,(round(hx-74+spring(t)[1]*74),round(hy-127)))
     return final
 if __name__=='__main__':
     frames=[frame(i) for i in range(N)]
     atlas=Image.new('RGBA',(8*256,6*256))
     for i,f in enumerate(frames):atlas.alpha_composite(f,((i%8)*256,(i//8)*256))
     atlas.save(A/'sakura_run_v18.png',optimize=True)
-    sheet=Image.new('RGB',(4*220,3*240),'#aac6ce')
-    for j in range(12):
-        cell=frames[j*4].crop((10,10,230,250))
+    sheet=Image.new('RGB',(4*220,2*240),'#aac6ce')
+    for j in range(8):
+        cell=frames[j*6].crop((10,10,230,250))
         sheet.paste(cell,((j%4)*220,(j//4)*240),cell)
     sheet.save('/tmp/stride.png')

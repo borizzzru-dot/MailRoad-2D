@@ -17,7 +17,7 @@ func run() -> void:
 	for i in 48:
 		var cell := atlas.get_region(Rect2i(i%8*256,floori(float(i)/8)*256,256,256))
 		var bounds := cell.get_used_rect()
-		check(bounds.position.x>0 and bounds.end.x<256 and bounds.end.y<=240 and bounds.end.y>=215,"pose bounds "+str(i))
+		check(bounds.position.x>0 and bounds.end.x<256 and bounds.end.y<=240 and bounds.end.y>=209,"pose bounds "+str(i))
 		if bounds.end.y>=239: contacts+=1
 		if bounds.end.y<235: airborne+=1
 		var ctx := HashingContext.new()
