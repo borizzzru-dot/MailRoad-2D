@@ -26,7 +26,7 @@ func _draw() -> void:
 		var y := 240.0+offset
 		var u := fposmod(x,480.0)
 		draw_rect(Rect2(x,y+10,4,260-y),Color("#594558"))
-		draw_texture_rect_region(ground.texture,Rect2(x,y,4,26),Rect2(u,0,4,26),ground.modulate)
+		draw_texture_rect_region(ground.texture,Rect2(x,y,4,26),Rect2(u,0,4,26),ground.modulate * ground.self_modulate)
 		draw_rect(Rect2(x,y,4,1), Color("#ffe2aa"))
 		if offset < -14 and int(x)%24 == 0:
 			draw_rect(Rect2(x,y+24,3,3),Color("#f1bf89"))

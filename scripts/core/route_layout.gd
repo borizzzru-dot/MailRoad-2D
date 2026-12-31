@@ -9,6 +9,7 @@ const HAWK := 7
 const BOARD := 8
 const PUDDLE := 4
 const OBSTACLE_TYPES := 9
+const SIGNATURES := ["Gezzavi","Al29BUYO"]
 const CAMPAIGN_SECONDS := 120.0
 const BASE_SPEED := 180.0
 const POOLS := [[0,1,2,3],[1,3,4,2],[4,5,3],[0,1,3,5],[0,2,3,5],[1,3,4,5],[0,3,4,5],[0,1,2,5],[0,2,3,4,5],[1,2,3,4,5]]
@@ -64,7 +65,10 @@ static func campaign(chapter: int, length: float, seed_value: int = 0) -> Dictio
 			if i == hazard_slots[1] and section % 2 == 1: obstacle = PUDDLE
 			# Never replace the first lesson or the last real dive with a feint.
 			var feint := obstacle == HAWK and section == 1 and i == hawk_slots[0]
-			entries.append({"kind":"hazard","x":x,"obstacle":obstacle,"t":t,"feint":feint})
+			# Coordinates, not the looping background, own credits. Rebuilding
+			# a checkpoint never moves the two signs to a later obstacle.
+			var plaque: String = SIGNATURES[section >> 1] if section in [0,2] and i==overhead_slots[0] else ""
+			entries.append({"kind":"hazard","x":x,"obstacle":obstacle,"t":t,"feint":feint,"plaque":plaque})
 			if not is_duck_kind(obstacle) and stamp_count<2:
 				entries.append({"kind":"stamp","x":x+10.0,"y":169.0,"t":t})
 				stamp_count+=1

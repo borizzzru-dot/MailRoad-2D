@@ -164,11 +164,9 @@ def rear_features(im,p,ch,variant):
     elif ch==8:
         for x in (13,158,322,467):g.lamppost(d,x,74,58,p,True)
         lanterns(d,13,158,77,p);lanterns(d,322,467,77,p)
-    else:
-        # Muted shop fronts sit visually behind the detailed authored silhouettes.
-        for x in (35,183,352,419):
-            h=rng.randint(35,51)
-            g.distant_house(d,x,131-h,34,h,p,rng,variant%2)
+    # The independent skyline already provides distant façades and windows.
+    # Do not stamp a second town in this foreground layer behind glass,
+    # transparent doors or verandas of the detailed street sprites.
 
 def finish_near(im,p,ch,variant):
     d=ImageDraw.Draw(im);rng=random.Random(15171+ch*19+variant*257)
@@ -349,12 +347,9 @@ def skyline_tile(ch,p,variant):
         while x<W-35:
             width=min(rng.randint(20,43),W-7-x)
             height=rng.randint(22,61 if ch in (4,5,8) else 36)
-            g.distant_house(d,x,144-height,width,height,p,rng,rng.randrange(2))
-            if ch in (4,8):
-                for xx in range(x+4,x+width-3,7):
-                    for yy in range(150-height,140,9):
-                        if rng.random()<.4:g.rect(d,xx,yy,2,3,g.mix(p["far"],"#f4d69c",.45))
-            x+=width+rng.randint(4,10)
+            g.distant_house(d,x,144-height,width,height,p,rng,rng.randrange(2),lit=ch in (4,8))
+            # Leave gaps including the 4px roof eaves on each building.
+            x+=width+rng.randint(9,14)
     g.rect(d,0,151,W,9,g.mix(p["trees"],p["grass0"],.3))
     return im
 

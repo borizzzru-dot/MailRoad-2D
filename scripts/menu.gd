@@ -2,6 +2,8 @@ extends Node2D
 const Pet := preload("res://scripts/pet.gd")
 const Wardrobe := preload("res://scripts/core/wardrobe.gd")
 var _home_pet: Pet
+const Gesture := preload("res://scripts/menu_gesture.gd")
+var _gesture: Gesture
 const U := preload("res://scripts/core/ui_style.gd")
 const SAKURA_PREVIEW := preload("res://scripts/sakura_visual.gd")
 ## Tap points are authored in the neutral 256px sprite's atlas coordinates.
@@ -39,6 +41,9 @@ var _reaction_count := 0
 
 func _ready() -> void:
 	get_tree().paused = false
+	_gesture=Gesture.new()
+	avatar.add_child(_gesture)
+	_gesture.setup(avatar)
 	menu_voice.bus = &"Реплики"
 	menu_voice.add_to_group("music_duck_voice")
 	_show_home()
@@ -197,6 +202,7 @@ func _zone_at(point: Vector2) -> String:
 	return ""
 
 func _stop_reaction() -> void:
+	if is_instance_valid(_gesture): _gesture.stop()
 	if is_instance_valid(menu_voice):
 		menu_voice.stop()
 		menu_voice.stream = null
@@ -234,11 +240,12 @@ func _react_to_tap(zone: String, point: Vector2) -> void:
 	_reaction_card.visible = not _reaction_caption.text.is_empty()
 	_reaction_card.add_theme_stylebox_override("panel", U.box(Color(0.08,0.16,0.22,0.98), U.GOLD, 8, 1))
 	if not GameData.reduced_motion:
-		avatar.show_emotion(reaction.emotion, 1.1)
+		_gesture.begin(zone, reaction.id)
 		_reaction_marker.position.y = clampf(point.y-9.0,118.0,216.0)
 		_reaction_marker.visible = true
 
 func _process(delta: float) -> void:
+	if is_instance_valid(_gesture) and _gesture.visible: _gesture.step(delta)
 	if _reaction_remaining > 0.0:
 		_reaction_remaining = maxf(0.0, _reaction_remaining-delta)
 		if _reaction_remaining <= 0.0:

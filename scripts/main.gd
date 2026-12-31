@@ -72,6 +72,7 @@ var _endless_weather_step := 0
 var _endless_next_region_time := ENDLESS_REGION_SECONDS
 var _endless_next_weather_time := ENDLESS_WEATHER_SECONDS
 var _endless_batch_index := 0
+var _endless_signs := 0
 var _endless_next_mail_batch := 0
 var _obs_deck: Array[int] = []
 var _endless_zone_banner: Label
@@ -353,6 +354,10 @@ func _spawn_entry(entry: Dictionary) -> void:
 		var y: float = [222.0, 230.0, 226.0, 227.0, 235.0, 228.0, 200.0, 200.0, 235.0][obs.kind]
 		obs.position = Vector2(float(entry.x), y+_rise(float(entry.x)))
 		obs.feint = bool(entry.get("feint",false))
+		obs.plaque = str(entry.get("plaque",""))
+		if _endless and obs.kind==Layout.OVERHEAD and _endless_signs<Layout.SIGNATURES.size():
+			obs.plaque = Layout.SIGNATURES[_endless_signs]
+			_endless_signs += 1
 		obs.target_player=player
 		objects.add_child(obs)
 		# The endless runner uses continuous swept contact, not discrete Area2D

@@ -3,6 +3,7 @@ extends Sprite2D
 ## change the gameplay collider. A single mobile-friendly atlas is mirrored
 ## around its central X pivot rather than loading a second mirrored texture.
 const RIGHT_ATLAS: Texture2D = preload("res://assets/sakura/sakura_v15.png")
+const RUN_ATLAS: Texture2D = preload("res://assets/sakura/sakura_run_v18.png")
 const Wardrobe := preload("res://scripts/core/wardrobe.gd")
 const DYE := preload("res://scripts/core/uniform.gdshader")
 var current_skin := "post"
@@ -10,7 +11,7 @@ const CELL := 256
 const COLUMNS := 8
 const PIVOT := Vector2(128, 240)
 const IDLE_COUNT := 16
-const RUN_COUNT := 32
+const RUN_COUNT := 48
 const JUMP_COUNT := 15
 const CROUCH_COUNT := 16
 const TOTAL_COUNT := 91
@@ -32,6 +33,7 @@ var frame_index := 0
 var facing_right := true
 var _elapsed := 0.0
 var _frames: Array[Texture2D] = []
+var _run_frames: Array[Texture2D] = []
 var _emotion := ""
 var _emotion_elapsed := 0.0
 var _emotion_duration := 0.0
@@ -74,6 +76,13 @@ func _build_frames() -> void:
 		cell.filter_clip = true
 		_frames.append(cell)
 
+	for i in range(RUN_COUNT):
+		var cell := AtlasTexture.new()
+		cell.atlas = RUN_ATLAS
+		cell.region = Rect2(Vector2((i % COLUMNS) * CELL, floori(float(i) / COLUMNS) * CELL), Vector2(CELL, CELL))
+		cell.filter_clip = true
+		_run_frames.append(cell)
+
 
 func _process(delta: float) -> void:
 	if idle_preview:
@@ -89,7 +98,7 @@ func _set_facing(speed: float) -> void:
 func _show(next: String, index: int) -> void:
 	animation = next
 	frame_index = clampi(index, 0, int(COUNTS[next]) - 1)
-	texture = _frames[int(STARTS[animation]) + frame_index]
+	texture = _run_frames[frame_index] if animation == "run" else _frames[int(STARTS[animation]) + frame_index]
 
 
 func _advance_loop(delta: float, next: String, duration: float) -> void:
@@ -150,7 +159,7 @@ func advance_ground(delta: float, speed: float) -> void:
 	if _advance_emotion(delta):
 		return
 	var running := absf(speed) > 0.01
-	var duration := 0.0325 / clampf(absf(speed) / 180.0, 0.5, 2.0) if running else 0.090
+	var duration := (0.80 / RUN_COUNT) / clampf(absf(speed) / 180.0, 0.5, 2.0) if running else 0.090
 	_advance_loop(delta, "run" if running else "idle", duration)
 
 

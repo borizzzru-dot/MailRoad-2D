@@ -221,17 +221,33 @@ def far_mountains(d,off,p,ch):
         rect(d,off+x+ww//2,yy+hh-5,2,25,p["trees"])
     rect(d,off,135,480,25,p["trees"])
 
-def distant_house(d,x,y,w,h,p,rng,style=0):
+def distant_openings(x,y,w,h):
+    """Half-open façade rectangles; every opening has at least 2px masonry."""
+    door=(x+w//2-2,y+h-8,5,8)
+    windows=[]
+    for yy in range(y+5,y+h-5,7):
+        for xx in range(x+4,x+w-4,7):
+            if yy+4>y+h-3 or xx+3>x+w-3:
+                continue
+            if xx+3+2>door[0] and xx<door[0]+door[2]+2 and yy+4+2>door[1]:
+                continue
+            windows.append((xx,yy,3,4))
+    return door,windows
+
+def distant_house(d,x,y,w,h,p,rng,style=0,lit=False):
     wall=mix(p["haze"],p["wall"],.42);roof=mix(p["trees"],p["roof"],.30)
     rect(d,x,y,w,h,wall)
     if style==1:
         rect(d,x-1,y-3,w+2,4,roof)
     else:
         poly(d,[(x-4,y),(x+w//2,y-10),(x+w+4,y)],roof)
-    for yy in range(y+5,y+h-5,7):
-        for xx in range(x+4,x+w-4,7):
-            rect(d,xx,yy,3,4,mix(p["outline"],p["haze"],.56))
-    rect(d,x+w//2-2,y+h-8,5,8,roof)
+    door,windows=distant_openings(x,y,w,h)
+    for xx,yy,ww,hh in windows:
+        color=mix(p["outline"],p["haze"],.56)
+        if lit and rng.random()<.4:
+            color=mix(p["far"],"#f4d69c",.45)
+        rect(d,xx,yy,ww,hh,color)
+    rect(d,*door,roof)
 
 def make_hills(p,ch):
     def f(im,off):
@@ -263,13 +279,9 @@ def make_hills(p,ch):
                 line(d,[(off+x+7,y-7),(off+x+7,y)],p["trees"])
                 poly(d,[(off+x+7,y-8),(off+x+15,y-2),(off+x+7,y-2)],p["haze"])
         else:
-            for x in range(4,480,32):
-                hh=rng.randint(25,58);ww=rng.randint(26,34)
-                distant_house(d,off+x,143-hh,ww,hh,p,rng,1)
-            # dusk windows shine softly, one or two pixels in far city.
-            for _ in range(50):
-                x=rng.randrange(4,W-3);y=rng.randrange(108,139)
-                rect(d,off+x,y,2,1,mix(p["far"],"#ffe4a1",.52))
+            for x in range(4,480,36):
+                hh=rng.randint(25,58);ww=rng.randint(24,30)
+                distant_house(d,off+x,143-hh,ww,hh,p,rng,1,lit=True)
         # Far horizon lip, matched at tile boundary.
         rect(d,off,150,W,10,mix(p["trees"],p["grass0"],.35))
     return draw_full(f)
@@ -435,8 +447,9 @@ def building(d,x,base,w,h,p,rng,kind="home",light=False):
         rect(d,x+w//2-17,base-2,35,3,shade(wall,.13))
         pot(d,x+3,base-8,p);pot(d,x+w-12,base-8,p)
     elif kind=="shop":
-        window(d,x+5,y+11,14,13,p,light)
-        window(d,x+w-19,y+11,11,13,p,light)
+        if h>=55:
+            window(d,x+5,y+11,14,13,p,light)
+            window(d,x+w-19,y+11,11,13,p,light)
         # Striped canopy casts a little shade onto display window panes.
         ay=base-27
         rect(d,x-3,ay,w+6,5,p["accent"])
@@ -448,7 +461,7 @@ def building(d,x,base,w,h,p,rng,kind="home",light=False):
     else:
         for xx in (x+6,x+w-18):
             window(d,xx,y+11,12,14,p,light,True)
-        if h>44:
+        if h >= 64 and w >= 58:
             window(d,x+w//2-6,y+31,12,10,p,light)
         ax=x+w//2-6
         rect(d,ax,base-19,13,19,shade(p["roof"],-.1))
@@ -483,8 +496,11 @@ def station(d,x,base,w,h,p,rng):
     rect(d,x,y+7,w,3,p["rooflight"])
     roof(d,x,y-23,w,23,p,style=1)
     # Platform station with glass ticket windows and lit entry.
-    for xx in range(x+8,x+w-9,24):
-        window(d,xx,y+14,16,18,p,True)
+    # Clear space for central clock/entry and the canopy lip.
+    for xx in range(x+8,x+w-19,24):
+        if xx+18 <= x+w//2-16 or xx-2 >= x+w//2+16:
+            if y+34 <= base-32:
+                window(d,xx,y+14,16,18,p,True)
     rect(d,x+w//2-14,base-25,28,25,frame);rect(d,x+w//2-11,base-22,22,20,"#f7d99c")
     for xx in [x+w//2-3,x+w//2+2]:rect(d,xx,base-21,1,20,frame)
     rect(d,x-2,base-1,w+4,4,p["roofmid"])

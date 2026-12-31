@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Integrate the developer name as small painted storefront plaques.
+"""Legacy geometry used ONLY to detect accidental repeating signs in v18.
 
 Coordinates are local to the selected 480x160 authored street block. They
 are curated against the v15 scenery so the signs sit on storefronts or
@@ -22,19 +22,6 @@ GLYPHS={
     "Y": ("10001","10001","01010","00100","00100","00100","00100"),
     "O": ("01110","10001","10001","10001","10001","10001","01110"),
 }
-# (block index, x, y) — each plaque attached to a recognizable façade.
-PLACEMENTS={
-  1: [(0,159,91),(2,214,81)],
-  2: [(0,169,91),(2,219,91)],
-  3: [(0,49,91),(2,53,91)],
-  4: [(0,155,91),(2,60,93)],
-  5: [(0,265,89),(2,54,87)],
-  6: [(0,76,84),(2,219,91)],
-  7: [(0,63,72),(2,357,91)],
-  8: [(0,70,96),(2,365,92)],
-  9: [(0,153,100),(2,204,82)],
- 10: [(0,49,101),(2,205,96)],
-}
 WIDTH,HEIGHT=52,13
 def sign(draw,x,y):
     # Walnut mount + thin gold rim and dark petrol-blue hand-painted board.
@@ -54,22 +41,18 @@ def sign(draw,x,y):
 def verify():
     ideal=Image.new("RGBA",(WIDTH,HEIGHT))
     sign(ImageDraw.Draw(ideal),0,0)
-    for ch,positions in PLACEMENTS.items():
+    # Check every location, not just the old coordinates. Match the
+    # frame in native RGBA rows to catch old repeating artwork.
+    line=ideal.crop((0,0,WIDTH,1)).tobytes()
+    for ch in range(1,13):
         path=ROOT/f"assets/districts/c{ch}/near.png"
         im=Image.open(path).convert("RGBA")
-        for block,x,y in positions:
-            actual=im.crop((block*480+x,y,block*480+x+WIDTH,y+HEIGHT))
-            assert actual.tobytes()==ideal.tobytes(),f"Missing/mismatched plaque {ch}/{block}: {NAME}"
-    print(f"Verified {sum(map(len,PLACEMENTS.values()))} exact pixel-text plaques on ten districts: {NAME}")
-def apply():
-    for ch,positions in PLACEMENTS.items():
-        path=ROOT/f"assets/districts/c{ch}/near.png"
-        im=Image.open(path).convert("RGBA")
-        assert im.size==(1920,160),str(path)
-        draw=ImageDraw.Draw(im)
-        for block,x,y in positions:sign(draw,block*480+x,y)
-        im.save(path,optimize=True)
-    print(f"Painted {sum(map(len,PLACEMENTS.values()))} developer storefront signs: {NAME}")
-if __name__=="__main__":
-    if "--verify" not in sys.argv:apply()
-    verify()
+        packed=im.tobytes()
+        offset=packed.find(line)
+        while offset>=0:
+            if offset%4==0:
+                x,y=offset//4%im.width,offset//4//im.width
+                assert im.crop((x,y,x+WIDTH,y+HEIGHT)).tobytes()!=ideal.tobytes(),f"Repeated sign on district {ch}: {x},{y}"
+            offset=packed.find(line,offset+1)
+    print("No repeating developer plaques in 12 districts")
+if __name__=="__main__": verify()

@@ -15,6 +15,7 @@ var ducked := false
 var hit_player := false
 var warned := false
 var feint := false
+var plaque := ""
 var _spray := 0.0
 var _wheel := 0.0
 var _lead := 0.0
@@ -115,10 +116,6 @@ func _draw() -> void:
 			draw_line(visual.position+Vector2(15,-12),visual.position+Vector2(29,-21),c,1.0)
 			draw_line(visual.position+Vector2(20,-8),visual.position+Vector2(32,-16),c,1.0)
 		return
-	if kind==5:
-		# Small plaque mounted above the ground barricade, outside its hitbox.
-		_draw_plaque(Rect2(-22,-25,44,13))
-		return
 	if kind != 6: return
 	# A visible overhead barrier: support columns are outside the collision
 	# box; the hanging panel can be passed by crouching under it.
@@ -134,7 +131,8 @@ func _draw() -> void:
 	draw_line(Vector2(0,-45),Vector2(0,-33),Color.WHITE,2)
 	draw_line(Vector2(-5,-38),Vector2(0,-33),Color.WHITE,2)
 	draw_line(Vector2(5,-38),Vector2(0,-33),Color.WHITE,2)
-	_draw_plaque(Rect2(-28,-65,56,13))
+	if not plaque.is_empty():
+		_draw_plaque(Rect2(-28,-65,56,13))
 
 
 func _update_hawk() -> void:
@@ -163,7 +161,7 @@ func _draw_plaque(rect: Rect2) -> void:
 	draw_rect(rect,Color("#203c4b"))
 	draw_rect(rect,Color("#bd9251"),false,1.0)
 	draw_line(rect.position+Vector2(2,2),rect.position+Vector2(rect.size.x-2,2),Color("#f3d698"),1.0)
-	draw_string(ThemeDB.fallback_font,rect.position+Vector2(0,10),"Gezzavi",HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,9,Color("#ffdf9a"))
+	draw_string(ThemeDB.fallback_font,rect.position+Vector2(0,10),plaque,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,9,Color("#ffdf9a"))
 
 
 func endless_contact_rect() -> Rect2:

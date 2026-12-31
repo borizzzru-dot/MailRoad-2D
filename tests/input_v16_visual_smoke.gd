@@ -177,7 +177,7 @@ func _run() -> void:
 	await land()
 	# Screenshot real hawk and Gezzavi signage, on actual game render.
 	game._spawn_entry({"kind":"hazard","x":game.player.position.x+260,"obstacle":7})
-	game._spawn_entry({"kind":"hazard","x":game.player.position.x+150,"obstacle":6})
+	game._spawn_entry({"kind":"hazard","x":game.player.position.x+150,"obstacle":6,"plaque":"Gezzavi"})
 	game._spawn_entry({"kind":"hazard","x":game.player.position.x+220,"obstacle":5})
 	await frames(10)
 	await image("01-hawk-and-Gezzavi")

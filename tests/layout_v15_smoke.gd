@@ -22,6 +22,12 @@ func _run() -> void:
 		for seed in range(100,140):
 			var route: Dictionary = Layout.campaign(chapter,gd.LEVELS[chapter].length,seed)
 			assert(route.goals.size()==4)
+			var credits: Array[String] = []
+			for item in route.entries:
+				if item.get("plaque","")!="":
+					assert(item.obstacle==Layout.OVERHEAD)
+					credits.append(item.plaque)
+			assert(credits==["Gezzavi","Al29BUYO"])
 			var left := Layout.START
 			for j in 4:
 				var mail := 0

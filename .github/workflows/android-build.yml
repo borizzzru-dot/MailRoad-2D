@@ -54,9 +54,10 @@ jobs:
           python3 tools/voice/verify_menu_voice_pack.py
           python3 tools/voice/verify_voice_pack.py
           if python3 -c "import PIL" 2>/dev/null; then python3 tools/add_developer_signs_v16.py --verify; else sudo apt-get update -qq && sudo apt-get install -y python3-pil && /usr/bin/python3 tools/add_developer_signs_v16.py --verify; fi
+          if python3 -c "import PIL" 2>/dev/null; then python3 tools/check_russian_cities_v18.py; else /usr/bin/python3 tools/check_russian_cities_v18.py; fi
           godot --version
           timeout 120s godot --headless --editor --import --quit
-          for test in baker_voice_v18_smoke pet_v18_smoke road_v18_smoke shop_v18_smoke daylight_v18_smoke; do
+          for test in menu_gesture_v18_smoke sakura_run_v18_smoke baker_voice_v18_smoke pet_v18_smoke road_v18_smoke shop_v18_smoke daylight_v18_smoke; do
             XDG_DATA_HOME="$RUNNER_TEMP/mr-$test" timeout 100s godot --headless --fixed-fps 60 --script "tests/$test.gd"
           done
           timeout 300s godot --headless --script tests/layout_v15_smoke.gd
@@ -99,7 +100,7 @@ jobs:
           MAILROAD_CAPTURE_DIR="$XDG_DATA_HOME/godot/app_userdata/Mail Road/mailroad_menu_screens" timeout 300s xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --script tests/menu_v16_smoke.gd
           export MAILROAD_CAPTURE_DIR="$XDG_DATA_HOME/godot/app_userdata/Mail Road/mailroad_v18_screens"
           mkdir -p "$MAILROAD_CAPTURE_DIR"
-          for test in shop_v18_smoke daylight_v18_smoke; do
+          for test in menu_gesture_v18_smoke shop_v18_smoke daylight_v18_smoke; do
             timeout 180s xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --script "tests/$test.gd"
           done
           cp "$XDG_DATA_HOME/godot/app_userdata/Mail Road"/daylight_*.png "$MAILROAD_CAPTURE_DIR/"

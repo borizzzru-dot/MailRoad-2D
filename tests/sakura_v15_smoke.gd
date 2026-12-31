@@ -53,7 +53,7 @@ func _run() -> void:
 	for i in 120:
 		sprite.advance_ground(0.016667,180.0)
 		visited[sprite.frame_index] = true
-	check(sprite.animation == "run" and visited.size() == 32, "32 running poses observed at 60Hz")
+	check(sprite.animation == "run" and visited.size() == 48, "48 running poses observed at 60Hz")
 	check(sprite.facing_right and not sprite.flip_h, "right motion faces right")
 	sprite.advance_ground(0.016667,-180.0)
 	check(not sprite.facing_right and sprite.flip_h, "left uses same atlas mirrored")
